@@ -2,24 +2,26 @@ import { useCallback, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
-  Copy,
+  BookOpen,
+  Bug,
   Download,
+  ExternalLink,
   Github,
   Share2,
-  ShieldCheck,
   Star,
 } from 'lucide-react';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiAccordion } from '@/components/ui/UiAccordion';
 import { ThemeProvider } from '@/context/ThemeContext';
-import { ToastProvider, useToast } from '@/context/ToastContext';
+import { ToastProvider } from '@/context/ToastContext';
 import { UserAuthProvider } from '@/context/UserAuthContext';
 import { StoreShell } from '@/components/StoreShell';
 import { GoogleAuthButton } from '@/components/GoogleAuthButton';
 import { AppIconSvg } from '@/components/AppIconSvg';
 import { ScreenshotGallery } from '@/components/ScreenshotGallery';
 import { AppReviewsSection } from '@/components/AppReviewsSection';
+import { ShareDialog } from '@/components/ShareDialog';
+import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { Reveal } from '@/components/Motion';
 import type { Project, PublicUser, Release, ReviewDeviceType, SiteSettings } from '@/lib/types';
 import {
@@ -42,6 +44,55 @@ export interface ProjectDetailStoreProps {
   initialUser?: PublicUser | null;
 }
 
+function getInstallSteps(platform: string): { title: string; steps: string[] } {
+  switch (platform) {
+    case 'ios':
+      return {
+        title: 'Cách cài đặt trên iPhone / iPad',
+        steps: [
+          'Bấm nút Tải miễn phí ở trên để lưu tệp cài đặt (.ipa) về máy.',
+          'Mở tệp vừa tải bằng công cụ cài đặt hỗ trợ trên iOS (như AltStore, SideStore hoặc Sideloadly) để cài lên thiết bị.',
+          'Vào Cài đặt → Cài đặt chung → Quản lý VPN & Thiết bị để tin cậy nhà phát triển nếu hệ thống yêu cầu.',
+        ],
+      };
+    case 'macos':
+      return {
+        title: 'Cách cài đặt trên macOS',
+        steps: [
+          'Bấm nút Tải miễn phí để tải gói cài đặt (.dmg hoặc .zip).',
+          'Mở tệp vừa tải và kéo biểu tượng ứng dụng vào thư mục Ứng dụng (Applications).',
+          'Lần đầu khởi chạy, nhấp chuột phải vào ứng dụng và chọn Mở nếu macOS hỏi xác nhận.',
+        ],
+      };
+    case 'windows':
+      return {
+        title: 'Cách cài đặt trên Windows',
+        steps: [
+          'Bấm nút Tải miễn phí để tải tệp cài đặt (.exe hoặc .zip).',
+          'Giải nén (nếu là tệp .zip) và chạy tệp cài đặt để hoàn tất.',
+          'Nếu Windows SmartScreen hiện cảnh báo, chọn Thông tin thêm → Vẫn chạy.',
+        ],
+      };
+    case 'android':
+      return {
+        title: 'Cách cài đặt trên Android',
+        steps: [
+          'Bấm nút Tải miễn phí để tải tệp cài đặt (.apk) về điện thoại.',
+          'Chạm vào tệp vừa tải trong mục Tệp đã tải xuống để bắt đầu cài đặt.',
+          'Cho phép cài đặt ứng dụng không xác định cho trình duyệt nếu hệ thống hỏi.',
+        ],
+      };
+    default:
+      return {
+        title: 'Cách sử dụng nhanh',
+        steps: [
+          'Tải gói phát hành mới nhất hoặc mở kho mã nguồn GitHub của dự án.',
+          'Làm theo hướng dẫn ngắn trong mục Giới thiệu hoặc tệp README của dự án.',
+        ],
+      };
+  }
+}
+
 function ProjectDetailContent({
   settings,
   project,
@@ -50,20 +101,16 @@ function ProjectDetailContent({
   shareUrl,
   altStoreSourceUrl,
 }: ProjectDetailStoreProps) {
-  const { showToast } = useToast();
   const [liveRating, setLiveRating] = useState({
     average: project?.avg_rating ?? 0,
     total: project?.review_count ?? 0,
   });
+  const [shareOpen, setShareOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const handleSummaryChange = useCallback((next: { average: number; total: number }) => {
     setLiveRating(next);
   }, []);
-
-  const copyText = (value: string, title: string, desc?: string) => {
-    navigator.clipboard?.writeText(value).catch(() => {});
-    showToast(title, desc);
-  };
 
   const activeNav =
     project?.platform === 'ios' ||
@@ -175,11 +222,47 @@ function ProjectDetailContent({
     };
   });
 
-  // CH PLAY CINEMATIC DARK HERO BANNER (Image 3)
+  // CH PLAY CINEMATIC DARK HERO BANNER (Desktop/Tablet) + COMPACT 16:9 HERO (Mobile)
   const fullBleedHero = (
     <section className="relative overflow-hidden bg-[#181A1F] text-white border-b border-white/10">
-      {/* Background Cover Image on the right with smooth Play Store fade mask */}
-      <div className="pointer-events-none absolute inset-0">
+      {/* MOBILE DEDICATED 16:9 COVER HEADER (clean, no overlapping text/buttons) */}
+      <div className="relative aspect-video w-full overflow-hidden sm:hidden">
+        {heroBgImage ? (
+          <img
+            src={heroBgImage}
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="h-full w-full"
+            style={{
+              background:
+                project.accent_gradient ||
+                'linear-gradient(135deg, #061A3A 0%, #0A4D9C 52%, #0071E3 100%)',
+            }}
+          />
+        )}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(24,26,31,0.45) 0%, rgba(24,26,31,0) 38%, rgba(24,26,31,0.65) 78%, #181A1F 100%)',
+          }}
+        />
+        <a
+          href="/"
+          className="absolute top-3 left-3 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold text-white bg-black/45 backdrop-blur-md border border-white/15 active:scale-95 transition-transform"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Tất cả ứng dụng</span>
+        </a>
+      </div>
+
+      {/* DESKTOP / TABLET BACKGROUND COVER IMAGE on the right with smooth Play Store fade mask */}
+      <div className="pointer-events-none hidden sm:block absolute inset-0">
         {heroBgImage ? (
           <img
             src={heroBgImage}
@@ -215,8 +298,8 @@ function ProjectDetailContent({
         />
       </div>
 
-      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 lg:py-12">
-        <div className="lg:hidden mb-4">
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-5 sm:py-10 lg:py-12">
+        <div className="hidden sm:block lg:hidden mb-4">
           <a
             href="/"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/75 hover:text-white transition-colors"
@@ -226,119 +309,137 @@ function ProjectDetailContent({
           </a>
         </div>
 
-        <div className="max-w-2xl space-y-5 animate-page-in">
-          {/* App Title + Publisher */}
-          <div>
-            <div className="flex flex-wrap items-center gap-3 mb-2">
-              <h1 className="text-3xl sm:text-4xl lg:text-[42px] leading-[1.15] font-bold tight text-white">
-                {project.name}
-              </h1>
-              <span
-                className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                style={{ background: st.bg, color: st.color === 'var(--ap-green)' ? '#4ADE80' : '#FACC15' }}
-              >
-                {st.label}
-              </span>
+        <div className="max-w-2xl space-y-4 sm:space-y-5 animate-page-in">
+          {/* App Title + Publisher (Mobile combines Icon + Title in 1 compact row) */}
+          <div className="flex items-center gap-3.5 sm:block">
+            <div className="sm:hidden shrink-0">
+              <AppIconSvg
+                name={project.name}
+                slug={project.slug}
+                iconUrl={project.icon_url}
+                accentGradient={project.accent_gradient}
+                size="md"
+              />
             </div>
-            <div className="text-sm font-semibold text-[#60A5FA]">{settings.site_name}</div>
-            <div className="text-xs text-white/65 mt-0.5">
-              Không quảng cáo • Mã nguồn mở • Giấy phép {project.license || 'MIT'}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-1 sm:mb-2">
+                <h1 className="text-2xl sm:text-4xl lg:text-[42px] leading-[1.15] font-bold tight text-white">
+                  {project.name}
+                </h1>
+                <span
+                  className="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold"
+                  style={{ background: st.bg, color: st.color === 'var(--ap-green)' ? '#4ADE80' : '#FACC15' }}
+                >
+                  {st.label}
+                </span>
+              </div>
+              <div className="text-[13px] sm:text-sm font-semibold text-[#60A5FA]">{settings.site_name}</div>
             </div>
           </div>
 
-          {/* Icon + Play Store Horizontal Spec Row */}
-          <div className="flex flex-wrap items-center gap-5 pt-1">
-            <AppIconSvg
-              name={project.name}
-              slug={project.slug}
-              iconUrl={project.icon_url}
-              accentGradient={project.accent_gradient}
-              size="md"
-            />
+          {/* Icon (sm+) + Play Store Horizontal Spec Row (1-row 4-col compact grid on Mobile) */}
+          <div className="sm:flex sm:flex-wrap sm:items-center sm:gap-5 sm:pt-1">
+            <div className="hidden sm:block shrink-0">
+              <AppIconSvg
+                name={project.name}
+                slug={project.slug}
+                iconUrl={project.icon_url}
+                accentGradient={project.accent_gradient}
+                size="md"
+              />
+            </div>
 
-            <div className="flex flex-wrap items-center divide-x divide-white/15">
-              <a href="#reviews" className="pr-4 hover:opacity-85 transition-opacity">
-                <div className="inline-flex items-center gap-1 text-sm font-bold tabular text-white">
+            <div className="grid grid-cols-4 divide-x divide-white/15 text-center sm:text-left sm:flex sm:flex-wrap sm:items-center">
+              <a href="#reviews" className="pr-2 sm:pr-4 hover:opacity-85 transition-opacity">
+                <div className="inline-flex items-center justify-center sm:justify-start gap-1 text-[13px] sm:text-sm font-bold tabular text-white">
                   <span>
                     {liveRating.total > 0 ? liveRating.average.toFixed(1).replace('.', ',') : 'Mới'}
                   </span>
-                  <Star className="w-3.5 h-3.5 fill-current text-[#60A5FA]" />
+                  <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current text-[#60A5FA]" />
                 </div>
-                <div className="text-[11px] text-white/65 tabular mt-0.5">
+                <div className="text-[10px] sm:text-[11px] text-white/65 tabular mt-0.5 truncate">
                   {liveRating.total > 0
-                    ? `${liveRating.total.toLocaleString('vi-VN')} bài đánh giá`
-                    : 'Chưa có đánh giá'}
+                    ? `${liveRating.total.toLocaleString('vi-VN')} đánh giá`
+                    : 'Đánh giá'}
                 </div>
               </a>
 
-              <div className="px-4">
-                <div className="text-sm font-bold tabular text-white">
+              <div className="px-2 sm:px-4">
+                <div className="text-[13px] sm:text-sm font-bold tabular text-white">
                   {totalDownloads.toLocaleString('vi-VN')}
                 </div>
-                <div className="text-[11px] text-white/65 mt-0.5">Lượt tải xuống</div>
+                <div className="text-[10px] sm:text-[11px] text-white/65 mt-0.5 truncate">Lượt tải</div>
               </div>
 
-              <div className="px-4">
-                <div className="text-sm font-bold tabular text-white">
+              <div className="px-2 sm:px-4">
+                <div className="text-[13px] sm:text-sm font-bold tabular text-white truncate">
                   {latestLive && latestLive.file_size_bytes > 0
                     ? formatBytes(latestLive.file_size_bytes)
                     : latestRelease
                       ? `v${latestRelease.version}`
                       : '—'}
                 </div>
-                <div className="text-[11px] text-white/65 mt-0.5">
+                <div className="text-[10px] sm:text-[11px] text-white/65 mt-0.5 truncate">
                   {latestLive && latestLive.file_size_bytes > 0 ? 'Dung lượng' : 'Phiên bản'}
                 </div>
               </div>
 
-              <div className="pl-4">
-                <div className="text-sm font-bold text-white">{platformLabel(project.platform)}</div>
-                <div className="text-[11px] text-white/65 mt-0.5">
+              <div className="pl-2 sm:pl-4">
+                <div className="text-[13px] sm:text-sm font-bold text-white truncate">
+                  {platformLabel(project.platform)}
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-white/65 mt-0.5 truncate">
                   {latestRelease ? `v${latestRelease.version}` : 'Nền tảng'}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* CTA Buttons Row matching Image 3 (PhoLabs Primary Blue) */}
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          {/* CTA Buttons Row: Full-width primary + balanced secondary row on Mobile */}
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 pt-0.5 sm:pt-1">
             {latestLive ? (
               <a
                 href={`/api/download/${latestLive.id}`}
-                className="font-display h-11 px-6 rounded-xl inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#0071E3] hover:bg-[#0066CC] active:scale-[0.98] transition-all shadow-lg"
+                className="font-display w-full sm:w-auto h-11 px-6 rounded-xl inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#0071E3] hover:bg-[#0066CC] active:scale-[0.98] transition-all shadow-lg"
               >
                 <Download className="w-4 h-4" />
                 <span>Tải miễn phí v{latestLive.version}</span>
               </a>
             ) : (
-              <span className="font-display h-11 px-6 rounded-xl inline-flex items-center justify-center text-sm font-semibold text-white/80 bg-white/10 border border-white/15">
+              <span className="font-display w-full sm:w-auto h-11 px-6 rounded-xl inline-flex items-center justify-center text-sm font-semibold text-white/80 bg-white/10 border border-white/15">
                 Đang phát triển • Sắp ra mắt
               </span>
             )}
 
-            {project.repo_url ? (
-              <a
-                href={project.repo_url}
-                target="_blank"
-                rel="noreferrer"
-                className="font-display h-11 px-5 rounded-xl inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-white/10 hover:bg-white/18 border border-white/15 active:scale-[0.98] transition-all"
-              >
-                <Github className="w-4 h-4" />
-                <span>Mã nguồn GitHub</span>
-              </a>
-            ) : null}
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3">
+              {project.repo_url ? (
+                <a
+                  href={project.repo_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-display h-10 sm:h-11 px-4 sm:px-5 rounded-xl inline-flex items-center justify-center gap-2 text-[13px] sm:text-sm font-semibold text-white bg-white/10 hover:bg-white/18 border border-white/15 active:scale-[0.98] transition-all"
+                >
+                  <Github className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">Mã nguồn</span>
+                  <span>GitHub</span>
+                </a>
+              ) : null}
 
-            <button
-              type="button"
-              onClick={() => copyText(shareUrl, 'Đã sao chép liên kết ứng dụng', shareUrl)}
-              className="font-display h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 text-sm font-semibold text-[#60A5FA] hover:bg-white/8 cursor-pointer transition-colors"
-            >
-              <Share2 className="w-4 h-4" />
-              <span>Chia sẻ</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className={`font-display h-10 sm:h-11 px-3.5 rounded-xl inline-flex items-center justify-center gap-1.5 text-[13px] sm:text-sm font-semibold text-[#60A5FA] bg-white/6 sm:bg-transparent border border-white/10 sm:border-transparent hover:bg-white/12 cursor-pointer transition-colors ${
+                  !project.repo_url ? 'col-span-2' : ''
+                }`}
+              >
+                <Share2 className="w-4 h-4 shrink-0" />
+                <span>Chia sẻ</span>
+              </button>
+            </div>
           </div>
 
-          <p className="text-sm leading-relaxed text-white/75 max-w-xl">{project.tagline}</p>
+          <p className="hidden sm:block text-sm leading-relaxed text-white/75 max-w-xl">{project.tagline}</p>
         </div>
       </div>
     </section>
@@ -439,53 +540,103 @@ function ProjectDetailContent({
           </Reveal>
         </div>
 
-        {/* RIGHT SIDEBAR COLUMN (4 cols — Images 5 & 6) */}
-        <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-20">
-          {/* Privacy & Open Source Assurance Card (Image 5 right column) */}
-          <div className="rounded-2xl border border-[var(--ap-border)] bg-[var(--ap-bg-alt)] p-5 space-y-3.5">
-            <div className="flex items-center gap-2.5">
-              <span
-                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                style={{ background: 'var(--ap-blue-soft)', color: 'var(--ap-blue)' }}
-              >
-                <ShieldCheck className="w-5 h-5" />
-              </span>
-              <div>
-                <div className="text-[15px] font-bold text-[var(--ap-text)]">An toàn &amp; Minh bạch</div>
-                <div className="text-xs text-[var(--ap-muted)]">
-                  Cam kết từ {settings.site_name}
+        {/* RIGHT SIDEBAR COLUMN (4 cols — Flat App Info + Quick Install Guide + Related Apps) */}
+        <aside className="lg:col-span-4 space-y-7 lg:sticky lg:top-20">
+          {/* Flat App Specifications List */}
+          <section aria-label="Thông tin ứng dụng" className="space-y-3">
+            <h3 className="text-base font-bold tight text-[var(--ap-text)]">Thông tin ứng dụng</h3>
+
+            <dl className="divide-y divide-[var(--ap-border)] border-y border-[var(--ap-border)] text-[13px]">
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-[var(--ap-muted)]">Nhà phát triển</dt>
+                <dd className="font-semibold text-[var(--ap-text)]">{settings.site_name}</dd>
+              </div>
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-[var(--ap-muted)]">Phiên bản</dt>
+                <dd className="font-semibold tabular text-[var(--ap-text)]">
+                  {latestLive
+                    ? `v${latestLive.version}`
+                    : latestRelease
+                      ? `v${latestRelease.version}`
+                      : 'Đang cập nhật'}
+                </dd>
+              </div>
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-[var(--ap-muted)]">Cập nhật</dt>
+                <dd className="font-semibold tabular text-[var(--ap-text)]">
+                  {formatDate(latestLive?.released_at || latestRelease?.released_at || project.updated_at)}
+                </dd>
+              </div>
+              {latestLive && latestLive.file_size_bytes > 0 ? (
+                <div className="py-2.5 flex items-center justify-between gap-3">
+                  <dt className="text-[var(--ap-muted)]">Dung lượng</dt>
+                  <dd className="font-semibold tabular text-[var(--ap-text)]">
+                    {formatBytes(latestLive.file_size_bytes)}
+                  </dd>
                 </div>
+              ) : null}
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-[var(--ap-muted)]">Nền tảng</dt>
+                <dd className="font-semibold text-[var(--ap-text)]">{platformLabel(project.platform)}</dd>
               </div>
-            </div>
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-[var(--ap-muted)]">Giấy phép</dt>
+                <dd className="font-semibold text-[var(--ap-text)]">{project.license || 'MIT'}</dd>
+              </div>
+            </dl>
 
-            <ul className="space-y-2 text-[13px] text-[var(--ap-muted)] pt-1 border-t border-[var(--ap-border)]">
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--ap-blue)]" />
-                <span>Miễn phí 100%, không chứa quảng cáo</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--ap-blue)]" />
-                <span>Mã nguồn mở ({project.license || 'MIT'}), kiểm chứng công khai</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--ap-blue)]" />
-                <span>Tương thích: {platformLabel(project.platform)}</span>
-              </li>
-            </ul>
-
-            {project.platform === 'ios' ? (
-              <div className="pt-2 border-t border-[var(--ap-border)]">
-                <button
-                  type="button"
-                  onClick={() => copyText(altStoreSourceUrl, 'Đã sao chép nguồn AltStore', altStoreSourceUrl)}
-                  className="w-full h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] hover:bg-[var(--ap-card)] cursor-pointer transition-colors"
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[13px] font-semibold">
+              {project.repo_url ? (
+                <a
+                  href={project.repo_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[var(--ap-blue)] hover:opacity-80 transition-opacity"
                 >
-                  <Copy className="w-3.5 h-3.5 text-[var(--ap-blue)]" />
-                  <span>Sao chép nguồn AltStore / SideStore</span>
-                </button>
-              </div>
-            ) : null}
-          </div>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Mã nguồn</span>
+                </a>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(true)}
+                className="inline-flex items-center gap-1.5 text-[var(--ap-muted)] hover:text-[var(--ap-blue)] cursor-pointer transition-colors"
+              >
+                <Bug className="w-3.5 h-3.5" />
+                <span>Báo lỗi / Góp ý</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Collapsible Quick Install Guide */}
+          <section aria-label="Hướng dẫn cài đặt">
+            <UiAccordion
+              items={[
+                {
+                  value: 'install-guide',
+                  trigger: (
+                    <span className="inline-flex items-center gap-2 text-sm font-bold text-[var(--ap-text)]">
+                      <BookOpen className="w-4 h-4 text-[var(--ap-blue)] shrink-0" />
+                      <span>Hướng dẫn cài đặt</span>
+                    </span>
+                  ),
+                  content: (() => {
+                    const guide = getInstallSteps(project.platform);
+                    return (
+                      <div className="space-y-2.5 pt-1 text-[13px] text-[var(--ap-muted)]">
+                        <div className="font-semibold text-[var(--ap-text)]">{guide.title}</div>
+                        <ol className="list-decimal pl-4 space-y-1.5 leading-relaxed">
+                          {guide.steps.map((step, i) => (
+                            <li key={i}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    );
+                  })(),
+                },
+              ]}
+            />
+          </section>
 
           {/* More apps by PhoLabs (Image 6 right column) */}
           {relatedProjects.length > 0 ? (
@@ -543,6 +694,20 @@ function ProjectDetailContent({
           ) : null}
         </aside>
       </div>
+
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        project={project}
+        shareUrl={shareUrl}
+        siteName={settings.site_name}
+      />
+
+      <FeedbackDialog
+        open={feedbackOpen}
+        onOpenChange={setFeedbackOpen}
+        project={project}
+      />
     </StoreShell>
   );
 }

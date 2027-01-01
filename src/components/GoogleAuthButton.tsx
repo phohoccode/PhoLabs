@@ -87,7 +87,9 @@ export function GoogleAuthButton({ compact = false, label = 'Đăng nhập' }: G
         type="button"
         onClick={() => setMenuOpen((o) => !o)}
         aria-label={`Tài khoản ${user.name}`}
-        className="flex items-center gap-2 rounded-full p-0.5 pr-2.5 border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] cursor-pointer transition-colors"
+        className={`flex items-center justify-center rounded-full border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] cursor-pointer transition-colors ${
+          compact ? 'w-8 h-8 p-0.5' : 'gap-2 p-0.5 pr-2.5'
+        }`}
       >
         {user.avatar_url && !imgError ? (
           <img
@@ -95,10 +97,10 @@ export function GoogleAuthButton({ compact = false, label = 'Đăng nhập' }: G
             alt={user.name}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="w-7 h-7 rounded-full object-cover"
+            className="w-7 h-7 rounded-full object-cover shrink-0"
           />
         ) : (
-          <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white bg-[var(--ap-blue)]">
+          <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white bg-[var(--ap-blue)] shrink-0">
             {initials}
           </span>
         )}

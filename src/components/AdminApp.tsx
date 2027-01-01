@@ -8,6 +8,7 @@ import { AdminProjectsTab } from './admin/AdminProjectsTab';
 import { AdminReleasesTab } from './admin/AdminReleasesTab';
 import { AdminUsersTab } from './admin/AdminUsersTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
+import { AdminFeedbackTab } from './admin/AdminFeedbackTab';
 import { AdminR2Tab } from './admin/AdminR2Tab';
 import { AdminSettingsTab } from './admin/AdminSettingsTab';
 
@@ -24,6 +25,7 @@ export function AdminApp() {
               <Route path="releases" element={<AdminReleasesTab />} />
               <Route path="users" element={<AdminUsersTab />} />
               <Route path="reviews" element={<AdminReviewsTab />} />
+              <Route path="feedback" element={<AdminFeedbackTab />} />
               <Route path="files" element={<AdminR2Tab />} />
               <Route path="r2" element={<Navigate to="/admin/files" replace />} />
               <Route path="settings" element={<AdminSettingsTab />} />

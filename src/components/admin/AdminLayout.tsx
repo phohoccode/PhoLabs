@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareText,
   Moon,
   Package,
   Settings,
@@ -51,6 +52,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: '/admin/users', label: 'Người dùng', icon: Users },
       { to: '/admin/reviews', label: 'Đánh giá', icon: Star },
+      { to: '/admin/feedback', label: 'Góp ý', icon: MessageSquareText },
     ],
   },
   {
@@ -68,6 +70,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/admin/releases': 'Quản lý Bản phát hành',
   '/admin/users': 'Quản lý Người dùng',
   '/admin/reviews': 'Quản lý Đánh giá',
+  '/admin/feedback': 'Quản lý Báo lỗi & Góp ý',
   '/admin/files': 'Quản lý Tệp lưu trữ',
   '/admin/settings': 'Cài đặt Trang chủ',
 };
@@ -197,6 +200,11 @@ export function AdminLayout() {
                   {to === '/admin/reviews' && overview.stats.totalReviews > 0 ? (
                     <span className="text-[11px] font-bold tabular px-1.5 py-0.5 rounded-full bg-[var(--ap-card)] text-[var(--ap-muted)]">
                       {overview.stats.totalReviews}
+                    </span>
+                  ) : null}
+                  {to === '/admin/feedback' && overview.stats.newFeedbackCount > 0 ? (
+                    <span className="text-[11px] font-bold tabular px-1.5 py-0.5 rounded-full bg-[var(--ap-blue)] text-white">
+                      {overview.stats.newFeedbackCount}
                     </span>
                   ) : null}
                 </NavLink>

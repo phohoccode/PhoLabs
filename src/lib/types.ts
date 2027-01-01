@@ -4,6 +4,8 @@ export type ProjectLayout = 'wide' | 'half' | 'compact';
 export type ReleaseChannel = 'stable' | 'beta' | 'nightly';
 export type ReleaseStatus = 'live' | 'draft' | 'plan';
 export type ReviewDeviceType = 'phone' | 'desktop' | 'tablet';
+export type FeedbackCategory = 'bug' | 'suggestion' | 'other';
+export type FeedbackStatus = 'new' | 'reviewed' | 'resolved';
 
 export interface SiteSettings {
   site_name: string;
@@ -189,6 +191,33 @@ export interface AdminReviewsPayload {
   projects: { id: number; name: string; slug: string }[];
 }
 
+export interface AdminFeedbackItem {
+  id: number;
+  project_id: number;
+  project_name: string;
+  project_slug: string;
+  user_id: number | null;
+  category: FeedbackCategory;
+  sender_name: string;
+  sender_email: string;
+  message: string;
+  status: FeedbackStatus;
+  admin_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminFeedbackPayload {
+  counts: {
+    total: number;
+    new: number;
+    reviewed: number;
+    resolved: number;
+  };
+  items: AdminFeedbackItem[];
+  projects: { id: number; name: string; slug: string }[];
+}
+
 export interface AdminOverview {
   adminUser: string;
   bucketName: string;
@@ -202,6 +231,8 @@ export interface AdminOverview {
     totalUsers: number;
     totalReviews: number;
     avgRating: number;
+    newFeedbackCount: number;
+    totalFeedbackCount: number;
     r2ObjectCount: number;
     r2TotalBytes: number;
     r2QuotaBytes: number;

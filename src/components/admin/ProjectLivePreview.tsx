@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
+  BookOpen,
   Download,
   Github,
   Monitor,
   Share2,
-  ShieldCheck,
   Smartphone,
   Star,
 } from 'lucide-react';
@@ -171,9 +170,6 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                       </span>
                     </div>
                     <div className="text-sm font-semibold text-[#60A5FA]">{siteName}</div>
-                    <div className="text-xs text-white/65 mt-0.5">
-                      Không quảng cáo • Mã nguồn mở • Giấy phép {project.license || 'MIT'}
-                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-4">
@@ -293,35 +289,29 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                   </div>
                 </div>
 
-                {/* Right Assurance Card */}
-                <div className={isMobileSim ? '' : 'xl:col-span-4'}>
-                  <div className="rounded-xl border border-[var(--ap-border)] bg-[var(--ap-bg-alt)] p-4 space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                        style={{ background: 'var(--ap-blue-soft)', color: 'var(--ap-blue)' }}
-                      >
-                        <ShieldCheck className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <div className="text-sm font-bold">An toàn &amp; Minh bạch</div>
-                        <div className="text-[11px] text-[var(--ap-muted)]">Cam kết từ {siteName}</div>
+                {/* Right App Info & Quick Install Preview */}
+                <div className={isMobileSim ? 'space-y-4' : 'xl:col-span-4 space-y-4'}>
+                  <div className="space-y-2">
+                    <div className="text-sm font-bold text-[var(--ap-text)]">Thông tin ứng dụng</div>
+                    <dl className="divide-y divide-[var(--ap-border)] border-y border-[var(--ap-border)] text-xs">
+                      <div className="py-2 flex items-center justify-between gap-2">
+                        <dt className="text-[var(--ap-muted)]">Nhà phát triển</dt>
+                        <dd className="font-semibold text-[var(--ap-text)]">{siteName}</dd>
                       </div>
-                    </div>
-                    <ul className="space-y-1.5 text-xs text-[var(--ap-muted)] pt-2 border-t border-[var(--ap-border)]">
-                      <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ap-blue)] shrink-0" />
-                        <span>Miễn phí 100%, không quảng cáo</span>
-                      </li>
-                      <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ap-blue)] shrink-0" />
-                        <span>Mã nguồn mở ({project.license || 'MIT'})</span>
-                      </li>
-                      <li className="flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ap-blue)] shrink-0" />
-                        <span>Tương thích: {platformLabel(project.platform)}</span>
-                      </li>
-                    </ul>
+                      <div className="py-2 flex items-center justify-between gap-2">
+                        <dt className="text-[var(--ap-muted)]">Nền tảng</dt>
+                        <dd className="font-semibold text-[var(--ap-text)]">{platformLabel(project.platform)}</dd>
+                      </div>
+                      <div className="py-2 flex items-center justify-between gap-2">
+                        <dt className="text-[var(--ap-muted)]">Giấy phép</dt>
+                        <dd className="font-semibold text-[var(--ap-text)]">{project.license || 'MIT'}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div className="py-2.5 border-y border-[var(--ap-border)] flex items-center gap-2 text-xs font-semibold text-[var(--ap-text)]">
+                    <BookOpen className="w-3.5 h-3.5 text-[var(--ap-blue)] shrink-0" />
+                    <span>Hướng dẫn cài đặt</span>
                   </div>
                 </div>
               </div>

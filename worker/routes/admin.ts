@@ -17,6 +17,8 @@ import {
   createProjectSchema,
   deleteR2ObjectsSchema,
   extFromMime,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_STATUSES,
   isSafeR2Key,
   isValidHttpUrl,
   MAX_DIRECT_RELEASE_BYTES,
@@ -26,6 +28,7 @@ import {
   reorderProjectsSchema,
   sanitizeFileName,
   settingsSchema,
+  updateFeedbackSchema,
   updateProjectSchema,
   updateReleaseSchema,
 } from '../lib/validation';
@@ -87,7 +90,7 @@ async function deleteR2IfUnreferenced(env: Env, key: string): Promise<void> {
 // OVERVIEW & PER-APP ANALYTICS
 // =========================================================================
 adminRoutes.get('/overview', async (c) => {
-  const [counts, userReviewCounts, projectsRes, releasesRes, ratingsMap, recentReviewsRes, objects, settings] =
+  const [counts, userReviewCounts, feedbackCounts, projectsRes, releasesRes, ratingsMap, recentReviewsRes, objects, settings] =
     await Promise.all([
       c.env.DB.prepare(
         `SELECT
@@ -111,6 +114,14 @@ adminRoutes.get('/overview', async (c) => {
       )
         .first<{ total_users: number; total_reviews: number; avg_rating: number }>()
         .catch(() => ({ total_users: 0, total_reviews: 0, avg_rating: 0 })),
+      c.env.DB.prepare(
+        `SELECT
+          COUNT(*) AS total_feedback,
+          SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS new_feedback
+         FROM feedback_items`
+      )
+        .first<{ total_feedback: number; new_feedback: number | null }>()
+        .catch(() => ({ total_feedback: 0, new_feedback: 0 })),
       c.env.DB.prepare('SELECT * FROM projects ORDER BY sort_order ASC, id ASC').all<ProjectRow>(),
       c.env.DB.prepare(
         `SELECT project_id, version, is_latest, download_count, released_at, id
@@ -226,6 +237,8 @@ adminRoutes.get('/overview', async (c) => {
       totalUsers: userReviewCounts?.total_users ?? 0,
       totalReviews: userReviewCounts?.total_reviews ?? 0,
       avgRating: userReviewCounts?.avg_rating ?? 0,
+      newFeedbackCount: feedbackCounts?.new_feedback ?? 0,
+      totalFeedbackCount: feedbackCounts?.total_feedback ?? 0,
       r2ObjectCount: objects.length,
       r2TotalBytes: totalBytes,
       r2QuotaBytes: 10 * 1024 * 1024 * 1024,
@@ -438,6 +451,174 @@ adminRoutes.delete('/reviews/:id', async (c) => {
   }
   await c.env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(id).run();
   logInfo('admin_review_deleted', { reviewId: id, admin: c.get('adminUser') });
+  return c.json({ ok: true });
+});
+
+// =========================================================================
+// FEEDBACK & BUG REPORTS MANAGEMENT
+// =========================================================================
+adminRoutes.get('/feedback', async (c) => {
+  const projectIdParam = c.req.query('project_id')?.trim();
+  const categoryParam = c.req.query('category')?.trim().toLowerCase();
+  const statusParam = c.req.query('status')?.trim().toLowerCase();
+  const q = (c.req.query('q') || '').trim().toLowerCase();
+
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  const projectIdNum = projectIdParam && projectIdParam !== 'all' ? Number(projectIdParam) : NaN;
+  if (Number.isInteger(projectIdNum) && projectIdNum > 0) {
+    conditions.push('f.project_id = ?');
+    params.push(projectIdNum);
+  }
+  if (categoryParam && categoryParam !== 'all' && (FEEDBACK_CATEGORIES as readonly string[]).includes(categoryParam)) {
+    conditions.push('f.category = ?');
+    params.push(categoryParam);
+  }
+  if (statusParam && statusParam !== 'all' && (FEEDBACK_STATUSES as readonly string[]).includes(statusParam)) {
+    conditions.push('f.status = ?');
+    params.push(statusParam);
+  }
+  if (q) {
+    conditions.push(
+      '(LOWER(f.message) LIKE ? OR LOWER(f.sender_name) LIKE ? OR LOWER(f.sender_email) LIKE ? OR LOWER(p.name) LIKE ?)'
+    );
+    const like = `%${q}%`;
+    params.push(like, like, like, like);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  try {
+    const [itemsRes, countsRes, projectsRes] = await Promise.all([
+      c.env.DB.prepare(
+        `SELECT
+           f.id, f.project_id, f.user_id, f.category, f.sender_name, f.sender_email,
+           f.message, f.status, f.admin_note, f.created_at, f.updated_at,
+           p.name AS project_name, p.slug AS project_slug
+         FROM feedback_items f
+         INNER JOIN projects p ON p.id = f.project_id
+         ${whereClause}
+         ORDER BY
+           CASE WHEN f.status = 'new' THEN 0 WHEN f.status = 'reviewed' THEN 1 ELSE 2 END ASC,
+           f.created_at DESC,
+           f.id DESC
+         LIMIT 200`
+      )
+        .bind(...params)
+        .all(),
+      c.env.DB.prepare(
+        `SELECT
+           COUNT(*) AS total,
+           SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS cnt_new,
+           SUM(CASE WHEN status = 'reviewed' THEN 1 ELSE 0 END) AS cnt_reviewed,
+           SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) AS cnt_resolved
+         FROM feedback_items`
+      ).first<{
+        total: number;
+        cnt_new: number | null;
+        cnt_reviewed: number | null;
+        cnt_resolved: number | null;
+      }>(),
+      c.env.DB.prepare('SELECT id, name, slug FROM projects ORDER BY sort_order ASC, id ASC').all<{
+        id: number;
+        name: string;
+        slug: string;
+      }>(),
+    ]);
+
+    return c.json({
+      counts: {
+        total: countsRes?.total ?? 0,
+        new: countsRes?.cnt_new ?? 0,
+        reviewed: countsRes?.cnt_reviewed ?? 0,
+        resolved: countsRes?.cnt_resolved ?? 0,
+      },
+      items: itemsRes.results,
+      projects: projectsRes.results,
+    });
+  } catch {
+    return c.json({
+      counts: { total: 0, new: 0, reviewed: 0, resolved: 0 },
+      items: [],
+      projects: [],
+    });
+  }
+});
+
+adminRoutes.patch('/feedback/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) {
+    return c.json({ error: 'Mã góp ý không hợp lệ.' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare(
+    `SELECT f.*, p.name AS project_name, p.slug AS project_slug
+     FROM feedback_items f
+     INNER JOIN projects p ON p.id = f.project_id
+     WHERE f.id = ?`
+  )
+    .bind(id)
+    .first<{
+      id: number;
+      status: string;
+      admin_note: string;
+    }>();
+
+  if (!existing) {
+    return c.json({ error: 'Không tìm thấy góp ý.' }, 404);
+  }
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
+  }
+
+  const parsed = updateFeedbackSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? 'Dữ liệu cập nhật không hợp lệ.' }, 400);
+  }
+  const d = parsed.data;
+
+  await c.env.DB.prepare(
+    `UPDATE feedback_items
+     SET status = ?, admin_note = ?, updated_at = datetime('now')
+     WHERE id = ?`
+  )
+    .bind(d.status ?? existing.status, d.admin_note ?? existing.admin_note, id)
+    .run();
+
+  const updated = await c.env.DB.prepare(
+    `SELECT
+       f.id, f.project_id, f.user_id, f.category, f.sender_name, f.sender_email,
+       f.message, f.status, f.admin_note, f.created_at, f.updated_at,
+       p.name AS project_name, p.slug AS project_slug
+     FROM feedback_items f
+     INNER JOIN projects p ON p.id = f.project_id
+     WHERE f.id = ?`
+  )
+    .bind(id)
+    .first();
+
+  logInfo('admin_feedback_updated', { feedbackId: id, status: d.status, admin: c.get('adminUser') });
+  return c.json({ item: updated });
+});
+
+adminRoutes.delete('/feedback/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) {
+    return c.json({ error: 'Mã góp ý không hợp lệ.' }, 400);
+  }
+  const existing = await c.env.DB.prepare('SELECT id FROM feedback_items WHERE id = ?')
+    .bind(id)
+    .first<{ id: number }>();
+  if (!existing) {
+    return c.json({ error: 'Không tìm thấy góp ý.' }, 404);
+  }
+  await c.env.DB.prepare('DELETE FROM feedback_items WHERE id = ?').bind(id).run();
+  logInfo('admin_feedback_deleted', { feedbackId: id, admin: c.get('adminUser') });
   return c.json({ ok: true });
 });
 

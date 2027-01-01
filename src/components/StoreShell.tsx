@@ -1,6 +1,5 @@
 import {
   Compass,
-  Copy,
   Github,
   Laptop,
   Monitor,
@@ -12,7 +11,6 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTheme } from '@/context/ThemeContext';
-import { useToast } from '@/context/ToastContext';
 import { GoogleAuthButton } from '@/components/GoogleAuthButton';
 import { PhoLabsLogo } from '@/components/PhoLabsLogo';
 import { PwaInstallButton } from '@/components/PwaInstallButton';
@@ -62,7 +60,6 @@ export function StoreShell({
   children,
 }: StoreShellProps) {
   const { isDark, toggleTheme } = useTheme();
-  const { showToast } = useToast();
 
   const handleNavClick = (nav: StoreNavKey) => {
     if (onSelectNav) {
@@ -76,11 +73,6 @@ export function StoreShell({
     } else {
       window.location.href = `/?platform=${nav}`;
     }
-  };
-
-  const copyAltStore = () => {
-    navigator.clipboard?.writeText(altStoreSourceUrl).catch(() => {});
-    showToast('Đã sao chép nguồn AltStore', altStoreSourceUrl);
   };
 
   return (
@@ -166,14 +158,6 @@ export function StoreShell({
         {/* Bottom Utility Actions */}
         <div className="pt-2.5 mt-3 border-t border-[var(--ap-border)] space-y-1">
           <PwaInstallButton label="Cài ứng dụng PhoLabs" />
-          <button
-            type="button"
-            onClick={copyAltStore}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] font-semibold cursor-pointer text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] transition-colors"
-          >
-            <span className="truncate">Nguồn AltStore</span>
-            <Copy className="w-3.5 h-3.5 shrink-0 text-[var(--ap-blue)]" />
-          </button>
 
           {githubUrl ? (
             <a
@@ -226,9 +210,9 @@ export function StoreShell({
           {children}
         </main>
 
-        {/* CLEAN PUBLIC FOOTER */}
-        <footer className="mt-auto py-6 px-4 sm:px-6 lg:px-8 text-[13px] border-t border-[var(--ap-border)] text-[var(--ap-muted)]">
-          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        {/* CLEAN PUBLIC FOOTER (aligned to exact content width of <main>) */}
+        <footer className="mt-auto w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-[13px] text-[var(--ap-muted)]">
+          <div className="py-6 border-t border-[var(--ap-border)] flex flex-wrap items-center justify-between gap-3">
             <span>{footerText}</span>
             <div className="flex items-center gap-4">
               {githubUrl ? (
@@ -241,9 +225,6 @@ export function StoreShell({
                   GitHub
                 </a>
               ) : null}
-              <a href="/source.json" className="hover:opacity-80 transition-opacity">
-                Nguồn AltStore
-              </a>
               <a href="/sitemap.xml" className="hover:opacity-80 transition-opacity">
                 Sơ đồ trang
               </a>
@@ -266,7 +247,7 @@ export function StoreShell({
               key={id}
               type="button"
               onClick={() => handleNavClick(id)}
-              className={`flex flex-col items-center justify-center min-w-[68px] py-1 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+              className={`flex flex-col items-center justify-center min-w-[72px] py-1.5 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                 active
                   ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
                   : 'text-[var(--ap-muted)]'

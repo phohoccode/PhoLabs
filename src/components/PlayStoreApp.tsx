@@ -312,8 +312,8 @@ function PlayStoreContent({
       {!isUpdatesView ? (
         /* DISCOVER / PLATFORM CATALOG VIEW */
         <section key={`catalog-${platform}`} id="catalog" className="animate-banner-swap">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <h1 className="text-xl sm:text-2xl font-bold tight truncate">
+          <div className="flex items-baseline justify-between gap-3 mb-4">
+            <h1 className="text-xl sm:text-2xl font-bold tight leading-snug">
               {platform === 'all'
                 ? 'Ứng dụng miễn phí & mã nguồn mở'
                 : `Ứng dụng cho ${activePlatformLabel ?? platform}`}

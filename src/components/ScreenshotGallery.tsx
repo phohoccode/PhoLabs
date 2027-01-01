@@ -93,7 +93,7 @@ export function ScreenshotGallery({ project }: ScreenshotGalleryProps) {
     >
       <DialogBackdrop className="animate-dialog-backdrop fixed inset-0 z-[120] bg-black/90 backdrop-blur-md" />
       <DialogContent
-        className="animate-fade-in fixed inset-0 z-[120] m-0 w-screen h-[100dvh] max-w-none max-h-none bg-transparent flex flex-col justify-between p-4 sm:p-6 outline-none"
+        className="animate-fade-in fixed inset-0 z-[120] m-0 w-screen h-[100dvh] max-w-none max-h-none bg-black/92 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 outline-none"
         onClick={() => setLightboxIdx(null)}
       >
         {lightboxIdx !== null && images[lightboxIdx] ? (

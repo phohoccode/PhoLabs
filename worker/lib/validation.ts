@@ -6,6 +6,8 @@ export const PROJECT_LAYOUTS = ['wide', 'half', 'compact'] as const;
 export const RELEASE_CHANNELS = ['stable', 'beta', 'nightly'] as const;
 export const RELEASE_STATUSES = ['live', 'draft', 'plan'] as const;
 export const REVIEW_DEVICES = ['phone', 'desktop', 'tablet'] as const;
+export const FEEDBACK_CATEGORIES = ['bug', 'suggestion', 'other'] as const;
+export const FEEDBACK_STATUSES = ['new', 'reviewed', 'resolved'] as const;
 
 export const ALLOWED_MEDIA_MIMES = new Set([
   'image/png',
@@ -139,6 +141,28 @@ export const createReviewSchema = z.object({
 
 export const voteReviewSchema = z.object({
   helpful: z.boolean(),
+});
+
+export const createFeedbackSchema = z.object({
+  category: z.enum(FEEDBACK_CATEGORIES).default('suggestion'),
+  sender_name: z.string().trim().max(80, 'Tên tối đa 80 ký tự').optional().default(''),
+  sender_email: z
+    .string()
+    .trim()
+    .max(160, 'Email tối đa 160 ký tự')
+    .refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Địa chỉ email không hợp lệ')
+    .optional()
+    .default(''),
+  message: z
+    .string()
+    .trim()
+    .min(5, 'Vui lòng nhập nội dung ít nhất 5 ký tự')
+    .max(2000, 'Nội dung tối đa 2000 ký tự'),
+});
+
+export const updateFeedbackSchema = z.object({
+  status: z.enum(FEEDBACK_STATUSES).optional(),
+  admin_note: z.string().trim().max(1000, 'Ghi chú tối đa 1000 ký tự').optional(),
 });
 
 export function isValidHttpUrl(url?: string | null): boolean {

@@ -1,7 +1,11 @@
 import type {
+  AdminFeedbackItem,
+  AdminFeedbackPayload,
   AdminOverview,
   AdminReviewsPayload,
   AdminUserItem,
+  FeedbackCategory,
+  FeedbackStatus,
   GithubLatestRelease,
   Project,
   PublicUser,
@@ -89,6 +93,20 @@ export const api = {
         body: JSON.stringify({ helpful }),
       }
     ),
+  submitProjectFeedback: (
+    slug: string,
+    payload: {
+      category: FeedbackCategory;
+      sender_name?: string;
+      sender_email?: string;
+      message: string;
+    }
+  ) =>
+    request<{ ok: boolean; id: number }>(`/api/projects/${encodeURIComponent(slug)}/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 
   // Admin Auth
   me: () => request<{ authenticated: boolean; username?: string; expiresAt?: number }>('/api/auth/me'),
@@ -123,6 +141,33 @@ export const api = {
   },
   deleteAdminReview: (id: number) =>
     request<{ ok: boolean }>(`/api/admin/reviews/${id}`, { method: 'DELETE' }),
+
+  // Admin feedback
+  getAdminFeedback: (params?: {
+    project_id?: string;
+    category?: string;
+    status?: string;
+    q?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.project_id && params.project_id !== 'all') qs.set('project_id', params.project_id);
+    if (params?.category && params.category !== 'all') qs.set('category', params.category);
+    if (params?.status && params.status !== 'all') qs.set('status', params.status);
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<AdminFeedbackPayload>(`/api/admin/feedback${suffix}`);
+  },
+  updateAdminFeedback: (
+    id: number,
+    payload: { status?: FeedbackStatus; admin_note?: string }
+  ) =>
+    request<{ item: AdminFeedbackItem }>(`/api/admin/feedback/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteAdminFeedback: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/feedback/${id}`, { method: 'DELETE' }),
 
   // Admin projects
   getAdminProjects: () => request<{ projects: Project[] }>('/api/admin/projects'),
