@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
-  site: 'https://ipa.phodev.xyz',
+  site: 'https://app.phodev.xyz',
   output: 'server',
   security: {
     checkOrigin: false,
