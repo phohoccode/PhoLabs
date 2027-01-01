@@ -142,9 +142,9 @@ export function AdminLayout() {
 
   const pageTitle = ROUTE_TITLES[location.pathname] ?? 'Bảng quản trị';
 
-  const sidebarContent = (
+  const renderSidebarContent = (showClose = false) => (
     <>
-      {/* Brand + Theme Toggle */}
+      {/* Brand + Theme Toggle (+ Close button on mobile drawer) */}
       <div className="flex items-center justify-between gap-2 px-1.5 pb-3.5 mb-3 border-b border-[var(--ap-border)]">
         <Link to="/admin" className="flex items-center gap-2.5 min-w-0">
           <PhoLabsLogo className="w-8 h-8 rounded-lg" />
@@ -156,15 +156,28 @@ export function AdminLayout() {
           </div>
         </Link>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-          title={isDark ? 'Giao diện sáng' : 'Giao diện tối'}
-          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer text-[var(--ap-muted)] hover:text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] transition-colors shrink-0"
-        >
-          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            title={isDark ? 'Giao diện sáng' : 'Giao diện tối'}
+            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer text-[var(--ap-muted)] hover:text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] transition-colors"
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          {showClose ? (
+            <button
+              type="button"
+              aria-label="Đóng menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ap-muted)] hover:text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] cursor-pointer transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Navigation Sections */}
@@ -253,7 +266,7 @@ export function AdminLayout() {
         aria-label="Điều hướng quản trị"
         className="hidden lg:flex lg:flex-col lg:w-[244px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-[var(--ap-border)] bg-[var(--ap-bg-alt)] px-3.5 py-4"
       >
-        {sidebarContent}
+        {renderSidebarContent(false)}
       </aside>
 
       {/* MOBILE DRAWER */}
@@ -264,15 +277,7 @@ export function AdminLayout() {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative z-10 w-[264px] max-w-[82vw] h-full flex flex-col bg-[var(--ap-bg-alt)] border-r border-[var(--ap-border)] px-3.5 py-4 shadow-2xl">
-            <button
-              type="button"
-              aria-label="Đóng menu"
-              onClick={() => setMobileMenuOpen(false)}
-              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ap-muted)] hover:text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            {sidebarContent}
+            {renderSidebarContent(true)}
           </aside>
         </div>
       ) : null}
