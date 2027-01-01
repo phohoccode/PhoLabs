@@ -1,0 +1,36 @@
+name: Feature Request
+description: Suggest an improvement or new capability for PhoLabs
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: Describe the problem or workflow gap you are trying to solve.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative approaches or workarounds you have considered.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - Public Storefront
+        - Admin Dashboard
+        - API / CI/CD Integration
+        - Documentation
+        - Other
+    validations:
+      required: true

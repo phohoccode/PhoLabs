@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a reproducible bug in PhoLabs storefront, admin dashboard, or API
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! Please do **not** include secrets, passwords, `.dev.vars` contents, or session cookies.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Public Storefront (/, /projects/:slug)
+        - Admin Dashboard (/admin/*)
+        - API / Authentication / Downloads (/api/*)
+        - PWA / Service Worker
+        - AltStore Feed (/source.json) or SEO (/sitemap.xml)
+        - Local Setup / Cloudflare Deployment
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Navigate to '...'
+        2. Click on '...'
+        3. Observe error '...'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What you expected to happen instead.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, OS, Node.js version, and whether this occurred locally (`npm run dev`) or on Cloudflare Workers.
+      placeholder: "Chrome 134, Windows 11, Node v22.13.1, local dev"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or Redacted Logs
+      description: Optional screenshots or console/Worker logs (remove any tokens or personal emails first).
