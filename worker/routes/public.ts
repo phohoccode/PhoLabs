@@ -8,7 +8,7 @@ import {
   serializeProject,
 } from '../lib/db';
 import { isSafeR2Key, isValidHttpUrl } from '../lib/validation';
-import { logError } from '../lib/logger';
+import { recordUniqueDownload } from '../lib/downloadCounter';
 
 function applyR2HttpMetadata(headers: Headers, object: R2Object) {
   const meta = object.httpMetadata;
@@ -177,16 +177,9 @@ publicRoutes.get('/download/:releaseId', async (c) => {
 
   const settings = await getSiteSettings(c.env.DB);
 
-  // Increment download counter asynchronously without blocking the stream/redirect
-  c.executionCtx.waitUntil(
-    c.env.DB.prepare('UPDATE releases SET download_count = download_count + 1 WHERE id = ?')
-      .bind(release.id)
-      .run()
-      .catch((err) => logError('download_counter_update_failed', err, { releaseId: release.id }))
-  );
-
-  // External link release (e.g., GitHub Releases / direct URL) -> tracked 302 redirect
+  // External link release (e.g., GitHub Releases / direct URL) -> deduped count + 302 redirect
   if (!hasR2 && hasExternal && release.external_url) {
+    c.executionCtx.waitUntil(recordUniqueDownload(c.env, c.req.raw, release.id));
     return c.redirect(release.external_url.trim(), 302);
   }
 
@@ -194,6 +187,7 @@ publicRoutes.get('/download/:releaseId', async (c) => {
   const customDomain = settings.r2_public_domain.trim();
   if (customDomain) {
     const base = /^https?:\/\//i.test(customDomain) ? customDomain.replace(/\/+$/, '') : `https://${customDomain}`;
+    c.executionCtx.waitUntil(recordUniqueDownload(c.env, c.req.raw, release.id));
     return c.redirect(`${base}/${release.r2_key}`, 302);
   }
 
@@ -206,6 +200,9 @@ publicRoutes.get('/download/:releaseId', async (c) => {
       404
     );
   }
+
+  // Only count once the R2 object is confirmed deliverable
+  c.executionCtx.waitUntil(recordUniqueDownload(c.env, c.req.raw, release.id));
 
   const headers = new Headers();
   applyR2HttpMetadata(headers, object);
