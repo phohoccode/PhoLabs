@@ -968,10 +968,14 @@ adminRoutes.get('/github/latest-release', async (c) => {
   const owner = match[1];
   const repo = match[2].replace(/\.git$/i, '');
 
-  const ghHeaders = {
+  const ghToken = ((c.env as Env & { GITHUB_TOKEN?: string }).GITHUB_TOKEN || '').trim();
+  const ghHeaders: Record<string, string> = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'PhoLabs-Hub/1.0',
   };
+  if (ghToken) {
+    ghHeaders.Authorization = `Bearer ${ghToken}`;
+  }
 
   let res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`, {
     headers: ghHeaders,
@@ -992,7 +996,7 @@ adminRoutes.get('/github/latest-release', async (c) => {
         ghData = list[0];
       }
     }
-  } else if (res.status === 403) {
+  } else if (res.status === 403 || res.status === 429) {
     return c.json({ error: 'GitHub tạm giới hạn tốc độ truy vấn. Vui lòng thử lại sau ít phút hoặc dán liên kết trực tiếp.' }, 429);
   }
 

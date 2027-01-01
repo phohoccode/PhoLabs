@@ -213,10 +213,71 @@ export const api = {
 
   // Admin releases
   getAdminReleases: () => request<{ releases: ReleaseWithProject[] }>('/api/admin/releases'),
-  fetchGithubLatestRelease: (repoUrl: string) =>
-    request<{ release: GithubLatestRelease }>(
+  fetchGithubLatestRelease: async (repoUrl: string): Promise<{ release: GithubLatestRelease }> => {
+    // Try direct browser fetch first (GitHub API supports CORS `*` and uses the admin's own IP,
+    // avoiding Cloudflare Workers' shared egress IP rate limit on unauthenticated api.github.com).
+    const match = repoUrl.trim().match(/^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
+    if (match) {
+      const owner = match[1];
+      const repo = match[2].replace(/\.git$/i, '');
+      const ghHeaders = { Accept: 'application/vnd.github+json' };
+      try {
+        let ghData: Record<string, unknown> | null = null;
+        const latestRes = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`,
+          { headers: ghHeaders }
+        );
+        if (latestRes.ok) {
+          ghData = (await latestRes.json()) as Record<string, unknown>;
+        } else if (latestRes.status === 404) {
+          const listRes = await fetch(
+            `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases?per_page=1`,
+            { headers: ghHeaders }
+          );
+          if (listRes.ok) {
+            const list = (await listRes.json()) as Record<string, unknown>[];
+            if (Array.isArray(list) && list.length > 0) {
+              ghData = list[0];
+            }
+          }
+        }
+        if (ghData) {
+          const tagName = String(ghData.tag_name || '').trim();
+          const version = tagName.replace(/^v/i, '') || '1.0.0';
+          const rawAssets = Array.isArray(ghData.assets) ? ghData.assets : [];
+          const assets = rawAssets
+            .map((a) => {
+              const item = a as Record<string, unknown>;
+              return {
+                name: String(item.name || ''),
+                size: Number(item.size || 0),
+                download_url: String(item.browser_download_url || ''),
+              };
+            })
+            .filter((a) => a.name && /^https?:\/\//i.test(a.download_url));
+
+          return {
+            release: {
+              tag_name: tagName,
+              version,
+              name: String(ghData.name || tagName || version),
+              body: String(ghData.body || '').trim(),
+              html_url: String(ghData.html_url || ''),
+              published_at: String(ghData.published_at || ''),
+              prerelease: Boolean(ghData.prerelease),
+              assets,
+            },
+          };
+        }
+      } catch {
+        // Fall through to Worker proxy (supports GITHUB_TOKEN secret if configured)
+      }
+    }
+
+    return request<{ release: GithubLatestRelease }>(
       `/api/admin/github/latest-release?repo=${encodeURIComponent(repoUrl)}`
-    ),
+    );
+  },
   createPlanRelease: (payload: Record<string, unknown>) =>
     request<{ release: Release }>('/api/admin/releases', {
       method: 'POST',
