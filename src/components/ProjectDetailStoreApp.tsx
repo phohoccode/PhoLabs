@@ -168,18 +168,6 @@ function ProjectDetailContent({
                 Tải về
               </UiButton>
             ) : null}
-            {rel.sha256 ? (
-              <UiButton
-                variant="outline"
-                size="sm"
-                icon={<Copy />}
-                onClick={() =>
-                  copyText(rel.sha256, 'Đã sao chép SHA-256', `${rel.sha256.slice(0, 20)}…`)
-                }
-              >
-                SHA-256: {rel.sha256.slice(0, 12)}…
-              </UiButton>
-            ) : null}
           </div>
         </div>
       ),
@@ -418,27 +406,6 @@ function ProjectDetailContent({
                   className="ap-prose text-sm sm:text-[15px]"
                   dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(latestRelease.changelog_md) }}
                 />
-                {latestLive && latestLive.sha256 ? (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[13px] font-mono text-[var(--ap-muted)]">
-                      {latestLive.file_name}
-                    </span>
-                    <UiButton
-                      variant="outline"
-                      size="sm"
-                      icon={<Copy />}
-                      onClick={() =>
-                        copyText(
-                          latestLive.sha256,
-                          'Đã sao chép SHA-256',
-                          `${latestLive.sha256.slice(0, 20)}…`
-                        )
-                      }
-                    >
-                      SHA-256: {latestLive.sha256.slice(0, 12)}…
-                    </UiButton>
-                  </div>
-                ) : null}
               </section>
             </Reveal>
           ) : null}
@@ -503,12 +470,6 @@ function ProjectDetailContent({
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--ap-blue)]" />
                 <span>Tương thích: {platformLabel(project.platform)}</span>
               </li>
-              {latestLive?.sha256 ? (
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--ap-blue)]" />
-                  <span>Có mã kiểm tra toàn vẹn SHA-256</span>
-                </li>
-              ) : null}
             </ul>
 
             {project.platform === 'ios' ? (

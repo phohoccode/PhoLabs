@@ -1,13 +1,13 @@
 import { Hono } from 'hono';
 import { requireAdmin } from '../lib/auth';
 import {
+  getProjectRatingStatsMap,
   getSiteSettings,
   parseScreenshots,
   type ProjectRow,
   type ReleaseRow,
   type ReleaseWithProjectRow,
   serializeProject,
-  sha256Hex,
 } from '../lib/db';
 import {
   ALLOWED_MEDIA_MIMES,
@@ -73,27 +73,132 @@ async function deleteR2IfUnreferenced(env: Env, key: string): Promise<void> {
 }
 
 // =========================================================================
-// OVERVIEW
+// OVERVIEW & PER-APP ANALYTICS
 // =========================================================================
 adminRoutes.get('/overview', async (c) => {
-  const [counts, objects, settings] = await Promise.all([
-    c.env.DB.prepare(
-      `SELECT
-        (SELECT COUNT(*) FROM projects) AS total_projects,
-        (SELECT COUNT(*) FROM projects WHERE is_visible = 1 AND status = 'live') AS live_projects,
-        (SELECT COUNT(*) FROM releases) AS total_releases,
-        (SELECT COUNT(*) FROM releases WHERE status = 'live') AS live_releases,
-        (SELECT COALESCE(SUM(download_count), 0) FROM releases) AS total_downloads`
-    ).first<{
-      total_projects: number;
-      live_projects: number;
-      total_releases: number;
-      live_releases: number;
-      total_downloads: number;
-    }>(),
-    listAllR2Objects(c.env.RELEASES_BUCKET),
-    getSiteSettings(c.env.DB),
-  ]);
+  const [counts, userReviewCounts, projectsRes, releasesRes, ratingsMap, recentReviewsRes, objects, settings] =
+    await Promise.all([
+      c.env.DB.prepare(
+        `SELECT
+          (SELECT COUNT(*) FROM projects) AS total_projects,
+          (SELECT COUNT(*) FROM projects WHERE is_visible = 1 AND status = 'live') AS live_projects,
+          (SELECT COUNT(*) FROM releases) AS total_releases,
+          (SELECT COUNT(*) FROM releases WHERE status = 'live') AS live_releases,
+          (SELECT COALESCE(SUM(download_count), 0) FROM releases) AS total_downloads`
+      ).first<{
+        total_projects: number;
+        live_projects: number;
+        total_releases: number;
+        live_releases: number;
+        total_downloads: number;
+      }>(),
+      c.env.DB.prepare(
+        `SELECT
+          (SELECT COUNT(*) FROM users) AS total_users,
+          (SELECT COUNT(*) FROM reviews) AS total_reviews,
+          (SELECT COALESCE(ROUND(AVG(rating), 1), 0) FROM reviews) AS avg_rating`
+      )
+        .first<{ total_users: number; total_reviews: number; avg_rating: number }>()
+        .catch(() => ({ total_users: 0, total_reviews: 0, avg_rating: 0 })),
+      c.env.DB.prepare('SELECT * FROM projects ORDER BY sort_order ASC, id ASC').all<ProjectRow>(),
+      c.env.DB.prepare(
+        `SELECT project_id, version, is_latest, download_count, released_at, id
+         FROM releases
+         ORDER BY is_latest DESC, released_at DESC, id DESC`
+      ).all<{
+        project_id: number;
+        version: string;
+        is_latest: number;
+        download_count: number;
+        released_at: string;
+        id: number;
+      }>(),
+      getProjectRatingStatsMap(c.env.DB),
+      c.env.DB.prepare(
+        `SELECT
+           r.id, r.project_id, r.user_id, r.rating, r.device_type, r.comment, r.helpful_count,
+           r.created_at, r.updated_at,
+           p.name AS project_name, p.slug AS project_slug, p.icon_key AS project_icon_key,
+           u.name AS user_name, u.email AS user_email, u.avatar_url AS user_avatar
+         FROM reviews r
+         INNER JOIN projects p ON p.id = r.project_id
+         INNER JOIN users u ON u.id = r.user_id
+         ORDER BY r.created_at DESC, r.id DESC
+         LIMIT 6`
+      )
+        .all<{
+          id: number;
+          project_id: number;
+          user_id: number;
+          rating: number;
+          device_type: string;
+          comment: string;
+          helpful_count: number;
+          created_at: string;
+          updated_at: string;
+          project_name: string;
+          project_slug: string;
+          project_icon_key: string;
+          user_name: string;
+          user_email: string;
+          user_avatar: string;
+        }>()
+        .catch(() => ({ results: [] })),
+      listAllR2Objects(c.env.RELEASES_BUCKET),
+      getSiteSettings(c.env.DB),
+    ]);
+
+  const relMetaByProject = new Map<
+    number,
+    { latest_version: string; release_count: number; total_downloads: number }
+  >();
+  for (const rel of releasesRes.results) {
+    const cur = relMetaByProject.get(rel.project_id) ?? {
+      latest_version: rel.version,
+      release_count: 0,
+      total_downloads: 0,
+    };
+    cur.release_count += 1;
+    cur.total_downloads += rel.download_count || 0;
+    relMetaByProject.set(rel.project_id, cur);
+  }
+
+  const appsAnalytics = projectsRes.results.map((row) => {
+    const relMeta = relMetaByProject.get(row.id);
+    const ratingStat = ratingsMap.get(row.id);
+    return {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      platform: row.platform,
+      status: row.status,
+      icon_url: row.icon_key ? `/api/media/${row.icon_key}` : '',
+      accent_gradient: row.accent_gradient,
+      latest_version: relMeta?.latest_version ?? '',
+      release_count: relMeta?.release_count ?? 0,
+      total_downloads: relMeta?.total_downloads ?? 0,
+      review_count: ratingStat?.review_count ?? 0,
+      avg_rating: ratingStat?.avg_rating ?? 0,
+    };
+  });
+
+  const recentReviews = recentReviewsRes.results.map((r) => ({
+    id: r.id,
+    project_id: r.project_id,
+    project_name: r.project_name,
+    project_slug: r.project_slug,
+    project_icon_url: r.project_icon_key ? `/api/media/${r.project_icon_key}` : '',
+    user_id: r.user_id,
+    user_name: r.user_name,
+    user_email: r.user_email,
+    user_avatar: r.user_avatar,
+    rating: r.rating,
+    device_type: r.device_type,
+    comment: r.comment,
+    helpful_count: r.helpful_count,
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+  }));
 
   const totalBytes = objects.reduce((sum, o) => sum + o.size, 0);
 
@@ -107,11 +212,222 @@ adminRoutes.get('/overview', async (c) => {
       totalReleases: counts?.total_releases ?? 0,
       liveReleases: counts?.live_releases ?? 0,
       totalDownloads: counts?.total_downloads ?? 0,
+      totalUsers: userReviewCounts?.total_users ?? 0,
+      totalReviews: userReviewCounts?.total_reviews ?? 0,
+      avgRating: userReviewCounts?.avg_rating ?? 0,
       r2ObjectCount: objects.length,
       r2TotalBytes: totalBytes,
-      r2QuotaBytes: 10 * 1024 * 1024 * 1024, // 10 GB Free Tier
+      r2QuotaBytes: 10 * 1024 * 1024 * 1024,
     },
+    appsAnalytics,
+    recentReviews,
   });
+});
+
+// =========================================================================
+// USERS MANAGEMENT
+// =========================================================================
+adminRoutes.get('/users', async (c) => {
+  const q = (c.req.query('q') || '').trim().toLowerCase();
+  try {
+    const res = q
+      ? await c.env.DB.prepare(
+          `SELECT
+             u.id, u.name, u.email, u.avatar_url, u.created_at, u.updated_at,
+             COUNT(r.id) AS review_count,
+             COALESCE(ROUND(AVG(r.rating), 1), 0) AS avg_rating
+           FROM users u
+           LEFT JOIN reviews r ON r.user_id = u.id
+           WHERE LOWER(u.name) LIKE ? OR LOWER(u.email) LIKE ?
+           GROUP BY u.id
+           ORDER BY u.created_at DESC, u.id DESC
+           LIMIT 200`
+        )
+          .bind(`%${q}%`, `%${q}%`)
+          .all()
+      : await c.env.DB.prepare(
+          `SELECT
+             u.id, u.name, u.email, u.avatar_url, u.created_at, u.updated_at,
+             COUNT(r.id) AS review_count,
+             COALESCE(ROUND(AVG(r.rating), 1), 0) AS avg_rating
+           FROM users u
+           LEFT JOIN reviews r ON r.user_id = u.id
+           GROUP BY u.id
+           ORDER BY u.created_at DESC, u.id DESC
+           LIMIT 200`
+        ).all();
+
+    return c.json({ users: res.results });
+  } catch {
+    return c.json({ users: [] });
+  }
+});
+
+adminRoutes.delete('/users/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) {
+    return c.json({ error: 'Mã người dùng không hợp lệ.' }, 400);
+  }
+  const existing = await c.env.DB.prepare('SELECT id, email FROM users WHERE id = ?')
+    .bind(id)
+    .first<{ id: number; email: string }>();
+  if (!existing) {
+    return c.json({ error: 'Không tìm thấy người dùng.' }, 404);
+  }
+
+  await c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+  logInfo('admin_user_deleted', { userId: id, admin: c.get('adminUser') });
+  return c.json({ ok: true });
+});
+
+// =========================================================================
+// REVIEWS MANAGEMENT (FILTER BY APP, RATING, DEVICE, KEYWORD)
+// =========================================================================
+adminRoutes.get('/reviews', async (c) => {
+  const projectIdParam = c.req.query('project_id');
+  const ratingParam = c.req.query('rating');
+  const deviceParam = c.req.query('device');
+  const q = (c.req.query('q') || '').trim().toLowerCase();
+
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  if (projectIdParam && projectIdParam !== 'all') {
+    const pid = Number(projectIdParam);
+    if (Number.isInteger(pid) && pid > 0) {
+      conditions.push('r.project_id = ?');
+      params.push(pid);
+    }
+  }
+  if (ratingParam && ratingParam !== 'all') {
+    const rt = Number(ratingParam);
+    if (Number.isInteger(rt) && rt >= 1 && rt <= 5) {
+      conditions.push('r.rating = ?');
+      params.push(rt);
+    }
+  }
+  if (deviceParam && (deviceParam === 'phone' || deviceParam === 'desktop' || deviceParam === 'tablet')) {
+    conditions.push('r.device_type = ?');
+    params.push(deviceParam);
+  }
+  if (q) {
+    conditions.push('(LOWER(r.comment) LIKE ? OR LOWER(u.name) LIKE ? OR LOWER(p.name) LIKE ?)');
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  }
+
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  // For summary distribution, filter by project_id if selected (ignore rating filter so chart shows full app breakdown)
+  const distConditions: string[] = [];
+  const distParams: unknown[] = [];
+  if (projectIdParam && projectIdParam !== 'all') {
+    const pid = Number(projectIdParam);
+    if (Number.isInteger(pid) && pid > 0) {
+      distConditions.push('project_id = ?');
+      distParams.push(pid);
+    }
+  }
+  const distWhere = distConditions.length > 0 ? `WHERE ${distConditions.join(' AND ')}` : '';
+
+  try {
+    const [reviewsRes, distRes, projectsRes] = await Promise.all([
+      c.env.DB.prepare(
+        `SELECT
+           r.id, r.project_id, r.user_id, r.rating, r.device_type, r.comment, r.helpful_count,
+           r.created_at, r.updated_at,
+           p.name AS project_name, p.slug AS project_slug, p.icon_key AS project_icon_key,
+           u.name AS user_name, u.email AS user_email, u.avatar_url AS user_avatar
+         FROM reviews r
+         INNER JOIN projects p ON p.id = r.project_id
+         INNER JOIN users u ON u.id = r.user_id
+         ${whereSql}
+         ORDER BY r.created_at DESC, r.id DESC
+         LIMIT 200`
+      )
+        .bind(...params)
+        .all<{
+          id: number;
+          project_id: number;
+          user_id: number;
+          rating: number;
+          device_type: string;
+          comment: string;
+          helpful_count: number;
+          created_at: string;
+          updated_at: string;
+          project_name: string;
+          project_slug: string;
+          project_icon_key: string;
+          user_name: string;
+          user_email: string;
+          user_avatar: string;
+        }>(),
+      c.env.DB.prepare(`SELECT rating, COUNT(*) AS cnt FROM reviews ${distWhere} GROUP BY rating`)
+        .bind(...distParams)
+        .all<{ rating: number; cnt: number }>(),
+      c.env.DB.prepare('SELECT id, name, slug FROM projects ORDER BY sort_order ASC, id ASC').all<{
+        id: number;
+        name: string;
+        slug: string;
+      }>(),
+    ]);
+
+    const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    let total = 0;
+    let sum = 0;
+    for (const row of distRes.results) {
+      if (row.rating >= 1 && row.rating <= 5) {
+        distribution[row.rating as 1 | 2 | 3 | 4 | 5] = row.cnt;
+        total += row.cnt;
+        sum += row.rating * row.cnt;
+      }
+    }
+    const average = total > 0 ? Math.round((sum / total) * 10) / 10 : 0;
+
+    return c.json({
+      summary: { average, total, distribution },
+      reviews: reviewsRes.results.map((r) => ({
+        id: r.id,
+        project_id: r.project_id,
+        project_name: r.project_name,
+        project_slug: r.project_slug,
+        project_icon_url: r.project_icon_key ? `/api/media/${r.project_icon_key}` : '',
+        user_id: r.user_id,
+        user_name: r.user_name,
+        user_email: r.user_email,
+        user_avatar: r.user_avatar,
+        rating: r.rating,
+        device_type: r.device_type,
+        comment: r.comment,
+        helpful_count: r.helpful_count,
+        created_at: r.created_at,
+        updated_at: r.updated_at,
+      })),
+      projects: projectsRes.results,
+    });
+  } catch {
+    return c.json({
+      summary: { average: 0, total: 0, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } },
+      reviews: [],
+      projects: [],
+    });
+  }
+});
+
+adminRoutes.delete('/reviews/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) {
+    return c.json({ error: 'Mã đánh giá không hợp lệ.' }, 400);
+  }
+  const existing = await c.env.DB.prepare('SELECT id FROM reviews WHERE id = ?')
+    .bind(id)
+    .first<{ id: number }>();
+  if (!existing) {
+    return c.json({ error: 'Không tìm thấy đánh giá.' }, 404);
+  }
+  await c.env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(id).run();
+  logInfo('admin_review_deleted', { reviewId: id, admin: c.get('adminUser') });
+  return c.json({ ok: true });
 });
 
 // =========================================================================
@@ -478,7 +794,6 @@ adminRoutes.post('/releases/upload', async (c) => {
   const status = String(form.get('status') || 'live').trim();
   const isLatest = String(form.get('is_latest') ?? 'true') === 'true';
   const changelogMd = String(form.get('changelog_md') || '').trim();
-  let sha256 = String(form.get('sha256') || '').trim().toLowerCase();
 
   if (!Number.isInteger(projectId) || projectId <= 0) {
     return c.json({ error: 'Vui lòng chọn dự án.' }, 400);
@@ -510,36 +825,18 @@ adminRoutes.post('/releases/upload', async (c) => {
   const safeFileName = sanitizeFileName(file.name);
   const r2Key = buildSafeReleaseKey(project.slug, safeFileName);
 
-  // Stream to R2 directly if client already provided valid SHA-256 (avoids buffering up to 95 MB in Worker RAM)
-  const shaProvidedValid = /^[0-9a-f]{64}$/.test(sha256);
-  if (shaProvidedValid) {
-    await c.env.RELEASES_BUCKET.put(r2Key, file.stream(), {
-      httpMetadata: {
-        contentType: file.type || 'application/octet-stream',
-        contentDisposition: `attachment; filename="${safeFileName}"`,
-      },
-      customMetadata: {
-        projectSlug: project.slug,
-        version,
-        sha256,
-      },
-    });
-  } else {
-    // Only hash server-side for small files when client did not provide SHA-256
-    const buf = await file.arrayBuffer();
-    sha256 = await sha256Hex(buf);
-    await c.env.RELEASES_BUCKET.put(r2Key, buf, {
-      httpMetadata: {
-        contentType: file.type || 'application/octet-stream',
-        contentDisposition: `attachment; filename="${safeFileName}"`,
-      },
-      customMetadata: {
-        projectSlug: project.slug,
-        version,
-        sha256,
-      },
-    });
-  }
+  // Stream file directly to storage without buffering in memory
+  const sha256 = '';
+  await c.env.RELEASES_BUCKET.put(r2Key, file.stream(), {
+    httpMetadata: {
+      contentType: file.type || 'application/octet-stream',
+      contentDisposition: `attachment; filename="${safeFileName}"`,
+    },
+    customMetadata: {
+      projectSlug: project.slug,
+      version,
+    },
+  });
 
   if (isLatest) {
     await c.env.DB.prepare('UPDATE releases SET is_latest = 0 WHERE project_id = ?').bind(project.id).run();

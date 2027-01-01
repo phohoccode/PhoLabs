@@ -121,6 +121,56 @@ export interface SitePayload {
   };
 }
 
+export interface AdminAppAnalytics {
+  id: number;
+  slug: string;
+  name: string;
+  platform: Platform;
+  status: ProjectStatus;
+  icon_url: string;
+  accent_gradient: string;
+  latest_version: string;
+  release_count: number;
+  total_downloads: number;
+  review_count: number;
+  avg_rating: number;
+}
+
+export interface AdminUserItem {
+  id: number;
+  name: string;
+  email: string;
+  avatar_url: string;
+  created_at: string;
+  updated_at: string;
+  review_count: number;
+  avg_rating: number;
+}
+
+export interface AdminReviewItem {
+  id: number;
+  project_id: number;
+  project_name: string;
+  project_slug: string;
+  project_icon_url: string;
+  user_id: number;
+  user_name: string;
+  user_email: string;
+  user_avatar: string;
+  rating: number;
+  device_type: ReviewDeviceType;
+  comment: string;
+  helpful_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminReviewsPayload {
+  summary: ReviewSummary;
+  reviews: AdminReviewItem[];
+  projects: { id: number; name: string; slug: string }[];
+}
+
 export interface AdminOverview {
   adminUser: string;
   bucketName: string;
@@ -131,10 +181,15 @@ export interface AdminOverview {
     totalReleases: number;
     liveReleases: number;
     totalDownloads: number;
+    totalUsers: number;
+    totalReviews: number;
+    avgRating: number;
     r2ObjectCount: number;
     r2TotalBytes: number;
     r2QuotaBytes: number;
   };
+  appsAnalytics: AdminAppAnalytics[];
+  recentReviews: AdminReviewItem[];
 }
 
 export interface R2ExplorerPayload {

@@ -1,6 +1,6 @@
 import { Check, Layers, ShieldCheck, X } from 'lucide-react';
 import type { Project } from '@/lib/types';
-import { platformLabel, projectStatusMeta } from '@/lib/format';
+import { platformLabel } from '@/lib/format';
 
 interface AppPreview16x9Props {
   project: Project;
@@ -16,9 +16,7 @@ interface AppPreview16x9Props {
 export function AppPreview16x9({
   project,
   className = '',
-  showBadge = true,
 }: AppPreview16x9Props) {
-  const st = projectStatusMeta(project.status);
 
   return (
     <div
@@ -139,18 +137,6 @@ export function AppPreview16x9({
         </div>
       )}
 
-      {showBadge ? (
-        <span
-          className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold backdrop-blur-md shadow-xs"
-          style={{
-            background: 'rgba(15, 20, 30, 0.72)',
-            color: st.color === 'var(--ap-green)' ? '#4ADE80' : '#FACC15',
-            border: '1px solid rgba(255,255,255,0.14)',
-          }}
-        >
-          {st.label}
-        </span>
-      ) : null}
     </div>
   );
 }

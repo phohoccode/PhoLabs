@@ -1,0 +1,54 @@
+{
+  "id": "/",
+  "name": "PhoLabs — Kho ứng dụng miễn phí",
+  "short_name": "PhoLabs",
+  "description": "Kho ứng dụng miễn phí, mã nguồn mở của PhoLabs — gọn nhẹ, không quảng cáo và tôn trọng quyền riêng tư.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#0071e3",
+  "lang": "vi",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Khám phá ứng dụng",
+      "short_name": "Khám phá",
+      "url": "/",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Cập nhật mới nhất",
+      "short_name": "Cập nhật",
+      "url": "/?tab=updates",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Quản trị PhoLabs",
+      "short_name": "Quản trị",
+      "url": "/admin",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

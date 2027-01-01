@@ -47,7 +47,6 @@ export const GET: APIRoute = async ({ site, request, locals }) => {
           localizedDescription: rel.changelog_md || `${p.name} v${rel.version}`,
           downloadURL: `${origin}/api/download/${rel.id}`,
           size: rel.file_size_bytes || 0,
-          sha256: rel.sha256 || undefined,
         };
       });
 

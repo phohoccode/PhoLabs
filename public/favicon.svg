@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="pholabs-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="48%" stop-color="#0071E3" />
+      <stop offset="100%" stop-color="#004BB5" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#pholabs-bg)" />
+  <path d="M21 17.5C21 16.12 22.12 15 23.5 15H35.5C42.96 15 48.5 19.95 48.5 26.8C48.5 33.65 42.96 38.6 35.5 38.6H28.5V47C28.5 48.38 27.38 49.5 26 49.5H23.5C22.12 49.5 21 48.38 21 47V17.5ZM28.5 21.8V31.8H35.1C38.65 31.8 40.9 29.85 40.9 26.8C40.9 23.75 38.65 21.8 35.1 21.8H28.5Z" fill="#FFFFFF" />
+  <circle cx="43.5" cy="44.5" r="4.5" fill="#FFFFFF" fill-opacity="0.92" />
+</svg>

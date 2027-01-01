@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type DragEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   ArrowDown,
@@ -18,14 +18,13 @@ import {
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
 import { UiSelect } from '@/components/ui/UiSelect';
-import { UiTabs } from '@/components/ui/UiTabs';
 import { UiAlertDialog, UiDialog } from '@/components/ui/UiDialog';
 import { UiCheckbox, UiSwitch } from '@/components/ui/UiControls';
 import { AppIconSvg } from '@/components/AppIconSvg';
+import { ProjectLivePreview } from '@/components/admin/ProjectLivePreview';
 import { api, ApiError } from '@/lib/api';
 import type { Platform, Project, ProjectLayout, ProjectStatus } from '@/lib/types';
 import { platformLabel, projectStatusMeta, slugify } from '@/lib/format';
-import { renderSafeMarkdown } from '@/lib/markdown';
 import { useToast } from '@/context/ToastContext';
 import type { AdminOutletContext } from './AdminLayout';
 
@@ -45,12 +44,6 @@ const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
   { value: 'plan', label: 'Sắp ra mắt (Plan)' },
   { value: 'draft', label: 'Bản nháp (Draft)' },
   { value: 'archived', label: 'Lưu trữ (Archived)' },
-];
-
-const LAYOUT_OPTIONS: { value: ProjectLayout; label: string }[] = [
-  { value: 'wide', label: 'Wide (Nổi bật)' },
-  { value: 'half', label: 'Half (Chuẩn)' },
-  { value: 'compact', label: 'Compact (Gọn)' },
 ];
 
 interface ProjectFormState {
@@ -98,7 +91,7 @@ const EMPTY_FORM: ProjectFormState = {
 };
 
 export function AdminProjectsTab() {
-  const { refreshOverview } = useOutletContext<AdminOutletContext>();
+  const { overview, refreshOverview } = useOutletContext<AdminOutletContext>();
   const { showToast } = useToast();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,7 +100,7 @@ export function AdminProjectsTab() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [slugTouched, setSlugTouched] = useState(false);
   const [form, setForm] = useState<ProjectFormState>(EMPTY_FORM);
-  const [mdTab, setMdTab] = useState<'edit' | 'preview'>('edit');
+  const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
   const [uploadingMedia, setUploadingMedia] = useState<'icon' | 'cover' | 'screenshot' | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -116,6 +109,38 @@ export function AdminProjectsTab() {
   const [deleting, setDeleting] = useState(false);
 
   const [dragId, setDragId] = useState<number | null>(null);
+
+  const previewProject = useMemo<Project>(() => {
+    const tags = form.tagsText
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    return {
+      id: editingId ?? 0,
+      slug: form.slug.trim() || slugify(form.name) || 'preview',
+      name: form.name.trim(),
+      tagline: form.tagline.trim(),
+      description_md: form.description_md,
+      platform: form.platform,
+      tags,
+      status: form.status,
+      layout: form.layout,
+      featured_in_hero: form.featured_in_hero,
+      repo_url: form.repo_url.trim(),
+      license: form.license.trim() || 'MIT',
+      icon_key: form.icon_key,
+      icon_url: form.icon_url,
+      cover_key: form.cover_key,
+      cover_url: form.cover_url,
+      screenshot_keys: form.screenshot_keys,
+      screenshot_urls: form.screenshot_urls,
+      accent_gradient: form.accent_gradient.trim(),
+      sort_order: 0,
+      is_visible: form.is_visible,
+      created_at: '',
+      updated_at: '',
+    };
+  }, [editingId, form]);
 
   const loadProjects = useCallback(async () => {
     try {
@@ -136,7 +161,7 @@ export function AdminProjectsTab() {
     setEditingId(null);
     setSlugTouched(false);
     setForm(EMPTY_FORM);
-    setMdTab('edit');
+    setMobilePane('edit');
     setModalOpen(true);
   };
 
@@ -164,7 +189,7 @@ export function AdminProjectsTab() {
       accent_gradient: p.accent_gradient,
       is_visible: p.is_visible,
     });
-    setMdTab('edit');
+    setMobilePane('edit');
     setModalOpen(true);
   };
 
@@ -473,323 +498,341 @@ export function AdminProjectsTab() {
         )}
       </div>
 
-      {/* Create / Edit Dialog */}
+      {/* Fullscreen Split Create / Edit Dialog with Live Preview */}
       <UiDialog
         open={modalOpen}
         onOpenChange={setModalOpen}
-        title={editingId ? 'Chỉnh sửa dự án' : 'Thêm dự án mới'}
-        description="Cập nhật thông tin, biểu tượng và ảnh cover — đồng bộ trực tiếp lên Trang chủ."
-        maxWidthClass="max-w-2xl"
-      >
-        <form onSubmit={handleSave} className="space-y-4 text-sm">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Tên dự án *</label>
-              <UiInput
-                required
-                value={form.name}
-                onValueChange={(val) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    name: val,
-                    slug: slugTouched ? prev.slug : slugify(val),
-                  }))
-                }
-                placeholder="VD: IClipVault"
-              />
-            </div>
-            <div>
-              <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Slug URL *</label>
-              <UiInput
-                required
-                value={form.slug}
-                onValueChange={(val) => {
-                  setSlugTouched(true);
-                  setForm((prev) => ({ ...prev, slug: val.toLowerCase() }));
-                }}
-                placeholder="iclipvault"
-                inputClassName="font-mono"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Tagline (mô tả ngắn) *</label>
-            <textarea
-              required
-              rows={2}
-              value={form.tagline}
-              onChange={(e) => setForm((prev) => ({ ...prev, tagline: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <UiSelect
-              label="Nền tảng"
-              value={form.platform}
-              onValueChange={(v) => v && setForm((prev) => ({ ...prev, platform: v as Platform }))}
-              options={PLATFORM_OPTIONS}
-            />
-            <UiSelect
-              label="Trạng thái"
-              value={form.status}
-              onValueChange={(v) => v && setForm((prev) => ({ ...prev, status: v as ProjectStatus }))}
-              options={STATUS_OPTIONS}
-            />
-            <UiSelect
-              label="Bố cục"
-              value={form.layout}
-              onValueChange={(v) => v && setForm((prev) => ({ ...prev, layout: v as ProjectLayout }))}
-              options={LAYOUT_OPTIONS}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
-                Tags (cách nhau dấu phẩy)
-              </label>
-              <UiInput
-                value={form.tagsText}
-                onValueChange={(val) => setForm((prev) => ({ ...prev, tagsText: val }))}
-                placeholder="SwiftUI, Offline, Keyboard"
-              />
-            </div>
-            <div>
-              <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Giấy phép</label>
-              <UiInput
-                value={form.license}
-                onValueChange={(val) => setForm((prev) => ({ ...prev, license: val }))}
-                placeholder="MIT"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Link GitHub Repo</label>
-              <UiInput
-                value={form.repo_url}
-                onValueChange={(val) => setForm((prev) => ({ ...prev, repo_url: val }))}
-                placeholder="https://github.com/phohoccode/..."
-              />
-            </div>
-            <div>
-              <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Accent Gradient (CSS)</label>
-              <UiInput
-                value={form.accent_gradient}
-                onValueChange={(val) => setForm((prev) => ({ ...prev, accent_gradient: val }))}
-                placeholder="linear-gradient(145deg, #0071E3, #2997FF)"
-                inputClassName="font-mono"
-              />
-            </div>
-          </div>
-
-          {/* Media Uploads */}
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold">Biểu tượng ứng dụng</span>
-                  {form.icon_key ? (
-                    <button
-                      type="button"
-                      onClick={() => setForm((p) => ({ ...p, icon_key: '', icon_url: '' }))}
-                      className="text-xs cursor-pointer text-[var(--ap-red)]"
-                    >
-                      Gỡ ảnh
-                    </button>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-3">
-                  {form.icon_url ? (
-                    <img src={form.icon_url} alt="icon" className="app-squircle w-12 h-12 object-cover" />
-                  ) : (
-                    <div className="app-squircle w-12 h-12 flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)]">
-                      <ImagePlus className="w-5 h-5" />
-                    </div>
-                  )}
-                  <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-                    {uploadingMedia === 'icon' ? 'Đang tải…' : 'Chọn ảnh Icon'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleMediaUpload(e.target.files?.[0], 'icon')}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold">Ảnh bìa 16:9 (Hero &amp; Thẻ)</span>
-                  {form.cover_key ? (
-                    <button
-                      type="button"
-                      onClick={() => setForm((p) => ({ ...p, cover_key: '', cover_url: '' }))}
-                      className="text-xs cursor-pointer text-[var(--ap-red)]"
-                    >
-                      Gỡ ảnh
-                    </button>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-3">
-                  {form.cover_url ? (
-                    <img src={form.cover_url} alt="cover" className="w-16 h-12 rounded-xl object-cover" />
-                  ) : (
-                    <div className="w-16 h-12 rounded-xl flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)]">
-                      <ImagePlus className="w-5 h-5" />
-                    </div>
-                  )}
-                  <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-                    {uploadingMedia === 'cover' ? 'Đang tải…' : 'Chọn ảnh bìa'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleMediaUpload(e.target.files?.[0], 'cover')}
-                    />
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            {/* Multi-Screenshot Gallery Uploader */}
-            <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)] space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold">Bộ sưu tập ảnh giao diện ({form.screenshot_keys.length}/12)</span>
-                  <p className="text-xs text-[var(--ap-muted)] mt-0.5">
-                    Chọn nhiều ảnh cùng lúc để hiển thị thanh trượt ngang trên trang chi tiết.
-                  </p>
-                </div>
-                <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
-                  {uploadingMedia === 'screenshot' ? 'Đang tải…' : '+ Thêm nhiều ảnh'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                      handleScreenshotsUpload(e.target.files);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-              </div>
-
-              {form.screenshot_urls.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {form.screenshot_urls.map((url, idx) => (
-                    <div
-                      key={`${form.screenshot_keys[idx]}-${idx}`}
-                      className="relative group rounded-xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-card-strong)]"
-                    >
-                      <img src={url} alt={`Screenshot ${idx + 1}`} className="w-full h-20 object-cover" />
-                      <div className="flex items-center justify-between px-1.5 py-1 bg-[var(--ap-card-strong)] border-t border-[var(--ap-border)]">
-                        <div className="flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            aria-label="Đẩy sang trái"
-                            onClick={() => moveScreenshot(idx, -1)}
-                            className="p-1 rounded hover:bg-[var(--ap-card)] disabled:opacity-35 cursor-pointer"
-                          >
-                            <ArrowLeft className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === form.screenshot_urls.length - 1}
-                            aria-label="Đẩy sang phải"
-                            onClick={() => moveScreenshot(idx, 1)}
-                            className="p-1 rounded hover:bg-[var(--ap-card)] disabled:opacity-35 cursor-pointer"
-                          >
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          aria-label="Xóa ảnh"
-                          onClick={() => removeScreenshot(idx)}
-                          className="p-1 rounded text-[var(--ap-red)] hover:bg-[var(--ap-red-bg)] cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-
-            <p className="text-xs text-[var(--ap-muted)]">
-              Để trống ảnh bìa/icon sẽ dùng ảnh minh họa tự động; tải ảnh mới lên để thay thế ngay trên Trang chủ và Trang chi tiết.
-            </p>
-          </div>
-
-          {/* Switches */}
-          <div className="flex flex-wrap items-center gap-6 py-1">
-            <UiSwitch
-              checked={form.featured_in_hero}
-              onChange={(v) => setForm((prev) => ({ ...prev, featured_in_hero: v }))}
-              label="Hiện trên Banner nổi bật"
-            />
-            <UiSwitch
-              checked={form.is_visible}
-              onChange={(v) => setForm((prev) => ({ ...prev, is_visible: v }))}
-              label="Hiển thị công khai"
-            />
-          </div>
-
-          {/* Markdown Description */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="font-medium text-[var(--ap-muted)]">Mô tả chi tiết (Markdown)</label>
-              <UiTabs
-                aria-label="Chế độ soạn thảo"
-                size="sm"
-                value={mdTab}
-                onValueChange={setMdTab}
-                options={[
-                  { value: 'edit', label: 'Soạn thảo' },
-                  { value: 'preview', label: 'Xem trước' },
-                ]}
-              />
-            </div>
-            {mdTab === 'edit' ? (
-              <textarea
-                rows={5}
-                value={form.description_md}
-                onChange={(e) => setForm((prev) => ({ ...prev, description_md: e.target.value }))}
-                placeholder="## Tổng quan..."
-                className="w-full px-3 py-2 rounded-xl font-mono outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
-              />
-            ) : (
-              <div
-                className="rounded-xl p-4 min-h-[120px] ap-prose border border-[var(--ap-border)] bg-[var(--ap-card)]"
-                dangerouslySetInnerHTML={{
-                  __html: renderSafeMarkdown(form.description_md || '_Chưa có nội dung._'),
-                }}
-              />
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--ap-border)]">
-            <UiButton type="button" variant="outline" size="md" onClick={() => setModalOpen(false)}>
+        fullscreen
+        title={editingId ? `Chỉnh sửa: ${form.name || 'Dự án'}` : 'Thêm dự án mới'}
+        description="Tinh chỉnh thông tin bên trái và xem trước trực tiếp bên phải."
+        headerActions={
+          <>
+            <UiButton type="button" variant="outline" size="sm" onClick={() => setModalOpen(false)}>
               Hủy
             </UiButton>
             <UiButton
               type="submit"
+              form="admin-project-form"
               variant="primary"
-              size="md"
+              size="sm"
               disabled={saving || uploadingMedia !== null}
             >
               {saving ? 'Đang lưu…' : editingId ? 'Lưu thay đổi' : 'Tạo dự án'}
             </UiButton>
+          </>
+        }
+      >
+        {/* Mobile-only Sticky Mode Switcher ('Chỉnh sửa' | 'Xem trước') */}
+        <div className="lg:hidden shrink-0 px-4 py-2 border-b border-[var(--ap-border)] bg-[var(--ap-bg-alt)] flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMobilePane('edit')}
+            className={`flex-1 h-9 rounded-xl text-sm font-semibold cursor-pointer transition-all ${
+              mobilePane === 'edit'
+                ? 'bg-[var(--ap-card-strong)] text-[var(--ap-blue)] shadow-xs border border-[var(--ap-border)]'
+                : 'text-[var(--ap-muted)]'
+            }`}
+          >
+            Chỉnh sửa
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane('preview')}
+            className={`flex-1 h-9 rounded-xl text-sm font-semibold cursor-pointer transition-all ${
+              mobilePane === 'preview'
+                ? 'bg-[var(--ap-card-strong)] text-[var(--ap-blue)] shadow-xs border border-[var(--ap-border)]'
+                : 'text-[var(--ap-muted)]'
+            }`}
+          >
+            Xem trước
+          </button>
+        </div>
+
+        {/* 45% Form / 55% Live Preview Split Layout (independent scroll per column) */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(420px,45%)_1fr] overflow-hidden">
+          {/* LEFT PANE: FORM EDITOR */}
+          <div
+            className={`min-h-0 overflow-y-auto px-4 sm:px-6 py-5 lg:border-r lg:border-[var(--ap-border)] ${
+              mobilePane === 'edit' ? 'block' : 'hidden lg:block'
+            }`}
+          >
+            <form id="admin-project-form" onSubmit={handleSave} className="space-y-4 text-sm max-w-2xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Tên dự án *</label>
+                  <UiInput
+                    required
+                    value={form.name}
+                    onValueChange={(val) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        name: val,
+                        slug: slugTouched ? prev.slug : slugify(val),
+                      }))
+                    }
+                    placeholder="VD: IClipVault"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Slug URL *</label>
+                  <UiInput
+                    required
+                    value={form.slug}
+                    onValueChange={(val) => {
+                      setSlugTouched(true);
+                      setForm((prev) => ({ ...prev, slug: val.toLowerCase() }));
+                    }}
+                    placeholder="iclipvault"
+                    inputClassName="font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Tagline (mô tả ngắn) *</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={form.tagline}
+                  onChange={(e) => setForm((prev) => ({ ...prev, tagline: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <UiSelect
+                  label="Nền tảng"
+                  value={form.platform}
+                  onValueChange={(v) => v && setForm((prev) => ({ ...prev, platform: v as Platform }))}
+                  options={PLATFORM_OPTIONS}
+                />
+                <UiSelect
+                  label="Trạng thái"
+                  value={form.status}
+                  onValueChange={(v) => v && setForm((prev) => ({ ...prev, status: v as ProjectStatus }))}
+                  options={STATUS_OPTIONS}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
+                    Tags (cách nhau dấu phẩy)
+                  </label>
+                  <UiInput
+                    value={form.tagsText}
+                    onValueChange={(val) => setForm((prev) => ({ ...prev, tagsText: val }))}
+                    placeholder="SwiftUI, Offline, Keyboard"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Giấy phép</label>
+                  <UiInput
+                    value={form.license}
+                    onValueChange={(val) => setForm((prev) => ({ ...prev, license: val }))}
+                    placeholder="MIT"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Link GitHub Repo</label>
+                  <UiInput
+                    value={form.repo_url}
+                    onValueChange={(val) => setForm((prev) => ({ ...prev, repo_url: val }))}
+                    placeholder="https://github.com/phohoccode/..."
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Màu nền Gradient (CSS)</label>
+                  <UiInput
+                    value={form.accent_gradient}
+                    onValueChange={(val) => setForm((prev) => ({ ...prev, accent_gradient: val }))}
+                    placeholder="linear-gradient(145deg, #0071E3, #2997FF)"
+                    inputClassName="font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Media Uploads */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-semibold">Biểu tượng ứng dụng</span>
+                      {form.icon_key ? (
+                        <button
+                          type="button"
+                          onClick={() => setForm((p) => ({ ...p, icon_key: '', icon_url: '' }))}
+                          className="text-xs cursor-pointer text-[var(--ap-red)]"
+                        >
+                          Gỡ ảnh
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {form.icon_url ? (
+                        <img src={form.icon_url} alt="icon" className="app-squircle w-12 h-12 object-cover" />
+                      ) : (
+                        <div className="app-squircle w-12 h-12 flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)]">
+                          <ImagePlus className="w-5 h-5" />
+                        </div>
+                      )}
+                      <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
+                        {uploadingMedia === 'icon' ? 'Đang tải…' : 'Chọn ảnh Icon'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleMediaUpload(e.target.files?.[0], 'icon')}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-semibold">Ảnh bìa 16:9 (Hero &amp; Thẻ)</span>
+                      {form.cover_key ? (
+                        <button
+                          type="button"
+                          onClick={() => setForm((p) => ({ ...p, cover_key: '', cover_url: '' }))}
+                          className="text-xs cursor-pointer text-[var(--ap-red)]"
+                        >
+                          Gỡ ảnh
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {form.cover_url ? (
+                        <img src={form.cover_url} alt="cover" className="w-16 h-12 rounded-xl object-cover" />
+                      ) : (
+                        <div className="w-16 h-12 rounded-xl flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)]">
+                          <ImagePlus className="w-5 h-5" />
+                        </div>
+                      )}
+                      <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
+                        {uploadingMedia === 'cover' ? 'Đang tải…' : 'Chọn ảnh bìa'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleMediaUpload(e.target.files?.[0], 'cover')}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Multi-Screenshot Gallery Uploader */}
+                <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-semibold">Bộ sưu tập ảnh giao diện ({form.screenshot_keys.length}/12)</span>
+                      <p className="text-xs text-[var(--ap-muted)] mt-0.5">
+                        Chọn nhiều ảnh cùng lúc để hiển thị thanh trượt ngang trên trang chi tiết.
+                      </p>
+                    </div>
+                    <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
+                      {uploadingMedia === 'screenshot' ? 'Đang tải…' : '+ Thêm nhiều ảnh'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          handleScreenshotsUpload(e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {form.screenshot_urls.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {form.screenshot_urls.map((url, idx) => (
+                        <div
+                          key={`${form.screenshot_keys[idx]}-${idx}`}
+                          className="relative group rounded-xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-card-strong)]"
+                        >
+                          <img src={url} alt={`Screenshot ${idx + 1}`} className="w-full h-20 object-cover" />
+                          <div className="flex items-center justify-between px-1.5 py-1 bg-[var(--ap-card-strong)] border-t border-[var(--ap-border)]">
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                aria-label="Đẩy sang trái"
+                                onClick={() => moveScreenshot(idx, -1)}
+                                className="p-1 rounded hover:bg-[var(--ap-card)] disabled:opacity-35 cursor-pointer"
+                              >
+                                <ArrowLeft className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === form.screenshot_urls.length - 1}
+                                aria-label="Đẩy sang phải"
+                                onClick={() => moveScreenshot(idx, 1)}
+                                className="p-1 rounded hover:bg-[var(--ap-card)] disabled:opacity-35 cursor-pointer"
+                              >
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label="Xóa ảnh"
+                              onClick={() => removeScreenshot(idx)}
+                              className="p-1 rounded text-[var(--ap-red)] hover:bg-[var(--ap-red-bg)] cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* Switches */}
+              <div className="flex flex-wrap items-center gap-6 py-1">
+                <UiSwitch
+                  checked={form.featured_in_hero}
+                  onChange={(v) => setForm((prev) => ({ ...prev, featured_in_hero: v }))}
+                  label="Đánh dấu nổi bật"
+                />
+                <UiSwitch
+                  checked={form.is_visible}
+                  onChange={(v) => setForm((prev) => ({ ...prev, is_visible: v }))}
+                  label="Hiển thị công khai"
+                />
+              </div>
+
+              {/* Markdown Description */}
+              <div>
+                <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
+                  Mô tả chi tiết (Markdown)
+                </label>
+                <textarea
+                  rows={8}
+                  value={form.description_md}
+                  onChange={(e) => setForm((prev) => ({ ...prev, description_md: e.target.value }))}
+                  placeholder="## Tổng quan..."
+                  className="w-full px-3 py-2.5 rounded-xl font-mono text-[13px] outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
+                />
+              </div>
+            </form>
           </div>
-        </form>
+
+          {/* RIGHT PANE: LIVE PREVIEW */}
+          <div
+            className={`min-h-0 flex flex-col overflow-hidden ${
+              mobilePane === 'preview' ? 'flex' : 'hidden lg:flex'
+            }`}
+          >
+            <ProjectLivePreview project={previewProject} siteName={overview.siteName} />
+          </div>
+        </div>
       </UiDialog>
 
       {/* Delete Confirmation AlertDialog */}

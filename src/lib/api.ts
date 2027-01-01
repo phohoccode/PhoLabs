@@ -1,5 +1,7 @@
 import type {
   AdminOverview,
+  AdminReviewsPayload,
+  AdminUserItem,
   Project,
   PublicUser,
   R2ExplorerPayload,
@@ -99,6 +101,27 @@ export const api = {
 
   // Admin overview
   getAdminOverview: () => request<AdminOverview>('/api/admin/overview'),
+
+  // Admin users
+  getAdminUsers: (q?: string) => {
+    const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
+    return request<{ users: AdminUserItem[] }>(`/api/admin/users${qs}`);
+  },
+  deleteAdminUser: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/users/${id}`, { method: 'DELETE' }),
+
+  // Admin reviews
+  getAdminReviews: (params?: { project_id?: string; rating?: string; device?: string; q?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.project_id && params.project_id !== 'all') qs.set('project_id', params.project_id);
+    if (params?.rating && params.rating !== 'all') qs.set('rating', params.rating);
+    if (params?.device && params.device !== 'all') qs.set('device', params.device);
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<AdminReviewsPayload>(`/api/admin/reviews${suffix}`);
+  },
+  deleteAdminReview: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/reviews/${id}`, { method: 'DELETE' }),
 
   // Admin projects
   getAdminProjects: () => request<{ projects: Project[] }>('/api/admin/projects'),

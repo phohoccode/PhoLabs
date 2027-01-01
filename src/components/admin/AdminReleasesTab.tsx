@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
-  CheckCircle2,
-  Copy,
   Link2,
   Pencil,
   Plus,
@@ -17,7 +15,7 @@ import { UiDialog } from '@/components/ui/UiDialog';
 import { UiSwitch } from '@/components/ui/UiControls';
 import { api, ApiError } from '@/lib/api';
 import type { Project, ReleaseChannel, ReleaseStatus, ReleaseWithProject } from '@/lib/types';
-import { computeFileSha256, formatBytes, formatDate, releaseStatusMeta } from '@/lib/format';
+import { formatBytes, formatDate, releaseStatusMeta } from '@/lib/format';
 import { useToast } from '@/context/ToastContext';
 import type { AdminOutletContext } from './AdminLayout';
 
@@ -25,13 +23,13 @@ const MULTIPART_THRESHOLD_BYTES = 90 * 1024 * 1024;
 const MULTIPART_CHUNK_BYTES = 10 * 1024 * 1024;
 
 const CHANNEL_OPTIONS = [
-  { value: 'stable', label: 'stable' },
-  { value: 'beta', label: 'beta' },
-  { value: 'nightly', label: 'nightly' },
+  { value: 'stable', label: 'Ổn định (stable)' },
+  { value: 'beta', label: 'Thử nghiệm (beta)' },
+  { value: 'nightly', label: 'Hàng ngày (nightly)' },
 ];
 
 const STATUS_OPTIONS = [
-  { value: 'live', label: 'Live (Publish ngay)' },
+  { value: 'live', label: 'Phát hành ngay (Live)' },
   { value: 'draft', label: 'Nháp (Draft)' },
   { value: 'plan', label: 'Sắp ra mắt (Plan)' },
 ];
@@ -52,8 +50,6 @@ export function AdminReleasesTab() {
   const [isLatest, setIsLatest] = useState(true);
   const [changelogMd, setChangelogMd] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [computedSha, setComputedSha] = useState('');
-  const [hashing, setHashing] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
 
@@ -73,7 +69,7 @@ export function AdminReleasesTab() {
         setProjectId((prev) => prev || String(projRes.projects[0].id));
       }
     } catch {
-      showToast('Không thể tải danh sách releases.');
+      showToast('Không thể tải danh sách bản phát hành.');
     } finally {
       setLoading(false);
     }
@@ -82,21 +78,6 @@ export function AdminReleasesTab() {
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  const handleFilePick = async (file: File | null) => {
-    setSelectedFile(file);
-    setComputedSha('');
-    if (!file) return;
-    setHashing(true);
-    try {
-      const sha = await computeFileSha256(file);
-      setComputedSha(sha);
-    } catch {
-      showToast('Không thể tính SHA-256 trên trình duyệt.');
-    } finally {
-      setHashing(false);
-    }
-  };
 
   const handleUploadSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -111,7 +92,7 @@ export function AdminReleasesTab() {
     try {
       if (!selectedFile) {
         if (status === 'live') {
-          showToast('Bản Live cần chọn tệp cài đặt, hoặc chuyển sang Nháp/Sắp ra mắt.');
+          showToast('Bản phát hành trực tiếp cần chọn tệp cài đặt, hoặc chuyển sang Nháp/Sắp ra mắt.');
           setUploading(false);
           return;
         }
@@ -133,7 +114,6 @@ export function AdminReleasesTab() {
         fd.append('status', status);
         fd.append('is_latest', isLatest ? 'true' : 'false');
         fd.append('changelog_md', changelogMd.trim());
-        if (computedSha) fd.append('sha256', computedSha);
         fd.append('file', selectedFile);
         await api.uploadReleaseDirect(fd);
         showToast(`Đã tải lên v${version} thành công!`);
@@ -154,7 +134,7 @@ export function AdminReleasesTab() {
             const partRes = await api.uploadMultipartPart(started.key, started.uploadId, partNumber, chunk);
             uploadedParts.push(partRes);
           }
-          setUploadProgress('Đang hoàn tất multipart upload…');
+          setUploadProgress('Đang hoàn tất tải lên…');
           await api.completeMultipartRelease({
             key: started.key,
             uploadId: started.uploadId,
@@ -166,10 +146,9 @@ export function AdminReleasesTab() {
             is_latest: isLatest,
             file_name: started.fileName,
             file_size_bytes: selectedFile.size,
-            sha256: computedSha,
             changelog_md: changelogMd.trim(),
           });
-          showToast(`Đã hoàn tất upload v${version}!`);
+          showToast(`Đã hoàn tất tải lên v${version}!`);
         } catch (err) {
           await api.abortMultipartRelease(started.key, started.uploadId).catch(() => {});
           throw err;
@@ -178,11 +157,10 @@ export function AdminReleasesTab() {
 
       setUploadOpen(false);
       setSelectedFile(null);
-      setComputedSha('');
       setChangelogMd('');
       await Promise.all([loadData(), refreshOverview()]);
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Upload thất bại.');
+      showToast(err instanceof ApiError ? err.message : 'Tải lên thất bại.');
     } finally {
       setUploading(false);
       setUploadProgress('');
@@ -195,7 +173,7 @@ export function AdminReleasesTab() {
       await api.updateRelease(r.id, { status: nextStatus });
       showToast(
         nextStatus === 'live'
-          ? `Đã Publish ${r.project_name} v${r.version}`
+          ? `Đã phát hành ${r.project_name} v${r.version}`
           : `Đã chuyển ${r.project_name} v${r.version} về Nháp`
       );
       await Promise.all([loadData(), refreshOverview()]);
@@ -207,10 +185,10 @@ export function AdminReleasesTab() {
   const setLatest = async (r: ReleaseWithProject) => {
     try {
       await api.updateRelease(r.id, { is_latest: true });
-      showToast(`Đã đặt ${r.project_name} v${r.version} làm Latest`);
+      showToast(`Đã đặt ${r.project_name} v${r.version} làm phiên bản mới nhất`);
       await loadData();
     } catch {
-      showToast('Không thể cập nhật Latest.');
+      showToast('Không thể cập nhật phiên bản mới nhất.');
     }
   };
 
@@ -257,12 +235,7 @@ export function AdminReleasesTab() {
   const copyDownloadLink = (r: ReleaseWithProject) => {
     const link = `${window.location.origin}/api/download/${r.id}`;
     navigator.clipboard?.writeText(link).catch(() => {});
-    showToast('Đã copy link tải trực tiếp', link);
-  };
-
-  const copySha = (sha: string) => {
-    navigator.clipboard?.writeText(sha).catch(() => {});
-    showToast('Đã copy SHA-256', `${sha.slice(0, 18)}…`);
+    showToast('Đã sao chép liên kết tải trực tiếp', link);
   };
 
   return (
@@ -272,26 +245,26 @@ export function AdminReleasesTab() {
           <div>
             <h2 className="text-base font-bold">Bản phát hành &amp; Tệp cài đặt ({releases.length})</h2>
             <p className="text-[13px] mt-0.5 text-[var(--ap-muted)]">
-              Tự động tính mã kiểm tra SHA-256 trên trình duyệt trước khi tải tệp lên.
+              Quản lý các phiên bản phát hành, ghi chú cập nhật và tệp cài đặt cho từng ứng dụng.
             </p>
           </div>
           <UiButton variant="primary" size="md" icon={<Plus />} onClick={() => setUploadOpen(true)}>
-            Upload bản mới
+            Thêm bản phát hành
           </UiButton>
         </div>
 
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-xs text-[var(--ap-muted)]">Đang tải…</div>
+            <div className="p-8 text-center text-sm text-[var(--ap-muted)]">Đang tải…</div>
           ) : releases.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[var(--ap-muted)]">Chưa có bản phát hành nào.</div>
+            <div className="p-8 text-center text-sm text-[var(--ap-muted)]">Chưa có bản phát hành nào.</div>
           ) : (
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
                 <tr className="bg-[var(--ap-card)] text-[var(--ap-muted)] border-b border-[var(--ap-border)]">
-                  <th className="py-3 px-5 font-semibold">Dự án</th>
+                  <th className="py-3 px-5 font-semibold">Ứng dụng</th>
                   <th className="py-3 px-4 font-semibold">Phiên bản</th>
-                  <th className="py-3 px-4 font-semibold">Đường dẫn tệp</th>
+                  <th className="py-3 px-4 font-semibold">Tệp cài đặt</th>
                   <th className="py-3 px-4 font-semibold">Dung lượng / Tải</th>
                   <th className="py-3 px-4 font-semibold">Trạng thái</th>
                   <th className="py-3 px-5 font-semibold text-right">Thao tác</th>
@@ -302,63 +275,53 @@ export function AdminReleasesTab() {
                   const st = releaseStatusMeta(r.status);
                   const isLive = r.status === 'live';
                   return (
-                    <tr key={r.id}>
+                    <tr key={r.id} className="hover:bg-[var(--ap-bg-alt)] transition-colors">
                       <td className="py-3.5 px-5 font-semibold whitespace-nowrap">{r.project_name}</td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono tabular">v{r.version}</span>
                           {r.is_latest === 1 ? (
                             <span
-                              className="text-[10px] font-semibold px-2 py-0.5 rounded-full text-white"
+                              className="text-[11px] font-semibold px-2 py-0.5 rounded-full text-white"
                               style={{ background: 'var(--ap-blue)' }}
                             >
-                              Latest
+                              Mới nhất
                             </span>
                           ) : null}
                         </div>
-                        <div className="text-[11px] mt-0.5 tabular text-[var(--ap-muted)]">
+                        <div className="text-xs mt-0.5 tabular text-[var(--ap-muted)]">
                           {formatDate(r.released_at)}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 font-mono max-w-[220px]">
-                        <div className="truncate text-[var(--ap-muted)]" title={r.r2_key}>
-                          {r.r2_key || '— (chưa có tệp)'}
+                      <td className="py-3.5 px-4 font-mono max-w-[240px]">
+                        <div className="truncate text-[var(--ap-muted)]" title={r.file_name || r.r2_key}>
+                          {r.file_name || r.r2_key || '— (chưa có tệp)'}
                         </div>
-                        {r.sha256 ? (
-                          <button
-                            type="button"
-                            onClick={() => copySha(r.sha256)}
-                            className="inline-flex items-center gap-1 text-[11px] mt-0.5 underline cursor-pointer text-[var(--ap-muted)]"
-                          >
-                            <Copy className="w-2.5 h-2.5" />
-                            <span>{r.sha256.slice(0, 12)}…</span>
-                          </button>
-                        ) : null}
                       </td>
                       <td className="py-3.5 px-4 tabular whitespace-nowrap">
                         <div>{formatBytes(r.file_size_bytes)}</div>
-                        <div className="text-[11px] text-[var(--ap-muted)]">
+                        <div className="text-xs text-[var(--ap-muted)]">
                           {r.download_count.toLocaleString('vi-VN')} lượt tải
                         </div>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className="px-2.5 py-0.5 rounded-full font-semibold"
+                          className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
                           style={{ background: st.bg, color: st.color }}
                         >
-                          {isLive ? 'Live' : r.status === 'draft' ? 'Nháp' : 'Plan'}
+                          {isLive ? 'Sẵn sàng' : r.status === 'draft' ? 'Nháp' : 'Sắp ra mắt'}
                         </span>
                       </td>
                       <td className="py-3.5 px-5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <UiButton variant="soft" size="sm" onClick={() => togglePublish(r)}>
-                            {isLive ? 'Chuyển nháp' : 'Publish'}
+                            {isLive ? 'Chuyển nháp' : 'Phát hành'}
                           </UiButton>
                           {r.is_latest !== 1 ? (
                             <UiButton
                               variant="outline"
                               size="sm"
-                              aria-label="Đặt Latest"
+                              aria-label="Đặt mới nhất"
                               className="w-8 !px-0"
                               icon={<Star />}
                               onClick={() => setLatest(r)}
@@ -368,7 +331,7 @@ export function AdminReleasesTab() {
                             <UiButton
                               variant="outline"
                               size="sm"
-                              aria-label="Copy link tải"
+                              aria-label="Sao chép liên kết tải"
                               className="w-8 !px-0"
                               icon={<Link2 />}
                               onClick={() => copyDownloadLink(r)}
@@ -377,7 +340,7 @@ export function AdminReleasesTab() {
                           <UiButton
                             variant="outline"
                             size="sm"
-                            aria-label="Sửa changelog"
+                            aria-label="Sửa ghi chú"
                             className="w-8 !px-0"
                             icon={<Pencil />}
                             onClick={() => openEditModal(r)}
@@ -408,13 +371,23 @@ export function AdminReleasesTab() {
           if (!uploading) setUploadOpen(open);
         }}
         title="Tải lên bản phát hành mới"
-        description="Hỗ trợ kéo thả tệp và tự động tính SHA-256 trên trình duyệt."
+        description="Kéo thả hoặc chọn tệp cài đặt cho ứng dụng."
         maxWidthClass="max-w-lg"
+        footer={
+          <>
+            <UiButton type="button" variant="outline" size="md" disabled={uploading} onClick={() => setUploadOpen(false)}>
+              Hủy
+            </UiButton>
+            <UiButton type="submit" form="admin-release-upload-form" variant="primary" size="md" disabled={uploading}>
+              {uploading ? 'Đang tải lên…' : 'Tải lên & Lưu'}
+            </UiButton>
+          </>
+        }
       >
-        <form onSubmit={handleUploadSubmit} className="space-y-4 text-sm">
+        <form id="admin-release-upload-form" onSubmit={handleUploadSubmit} className="space-y-4 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <UiSelect
-              label="Dự án"
+              label="Ứng dụng"
               value={projectId}
               onValueChange={(v) => v && setProjectId(v)}
               options={projects.map((p) => ({ value: String(p.id), label: p.name }))}
@@ -464,54 +437,34 @@ export function AdminReleasesTab() {
             onDrop={(e) => {
               e.preventDefault();
               const f = e.dataTransfer.files?.[0];
-              if (f) handleFilePick(f);
+              if (f) setSelectedFile(f);
             }}
-            className="block rounded-2xl p-5 text-center border border-dashed border-[var(--ap-border-strong)] bg-[var(--ap-card)] cursor-pointer"
+            className="block rounded-2xl p-5 text-center border border-dashed border-[var(--ap-border-strong)] bg-[var(--ap-card)] cursor-pointer hover:border-[var(--ap-blue)] transition-colors"
           >
             <input
               type="file"
               className="hidden"
-              onChange={(e) => handleFilePick(e.target.files?.[0] ?? null)}
+              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
             />
             <UploadCloud className="w-6 h-6 mx-auto mb-2 text-[var(--ap-blue)]" />
             {selectedFile ? (
               <div className="space-y-1">
                 <div className="font-semibold">{selectedFile.name}</div>
-                <div className="tabular text-[var(--ap-muted)]">
+                <div className="tabular text-xs text-[var(--ap-muted)]">
                   {formatBytes(selectedFile.size)}
-                  {selectedFile.size >= MULTIPART_THRESHOLD_BYTES ? ' • Multipart Upload' : ''}
+                  {selectedFile.size >= MULTIPART_THRESHOLD_BYTES ? ' • Tải tệp dung lượng lớn' : ''}
                 </div>
-                {hashing ? (
-                  <div className="text-[var(--ap-blue)]">Đang tính SHA-256…</div>
-                ) : computedSha ? (
-                  <div
-                    className="inline-flex items-center gap-1 font-mono text-[11px] px-2.5 py-0.5 rounded-full"
-                    style={{ background: 'var(--ap-green-bg)', color: 'var(--ap-green)' }}
-                  >
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>SHA-256: {computedSha.slice(0, 18)}…</span>
-                  </div>
-                ) : null}
               </div>
             ) : (
-              <div className="text-[var(--ap-muted)]">
+              <div className="text-[var(--ap-muted)] text-[13px]">
                 Kéo thả hoặc bấm để chọn tệp <code className="font-mono">.ipa / .zip / .dmg / .exe / .apk</code>
               </div>
             )}
           </label>
 
-          <UiSwitch checked={isLatest} onChange={setIsLatest} label="Đặt làm bản mới nhất (Latest)" />
+          <UiSwitch checked={isLatest} onChange={setIsLatest} label="Đặt làm bản mới nhất" />
 
           {uploadProgress ? <div className="text-xs font-medium text-[var(--ap-blue)]">{uploadProgress}</div> : null}
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--ap-border)]">
-            <UiButton type="button" variant="outline" size="md" disabled={uploading} onClick={() => setUploadOpen(false)}>
-              Hủy
-            </UiButton>
-            <UiButton type="submit" variant="primary" size="md" disabled={uploading || hashing}>
-              {uploading ? 'Đang tải lên…' : 'Upload & Lưu'}
-            </UiButton>
-          </div>
         </form>
       </UiDialog>
 
@@ -524,8 +477,18 @@ export function AdminReleasesTab() {
         title={`Sửa ${editTarget?.project_name ?? ''} v${editTarget?.version ?? ''}`}
         description="Cập nhật số phiên bản, trạng thái và ghi chú phát hành."
         maxWidthClass="max-w-md"
+        footer={
+          <>
+            <UiButton type="button" variant="outline" size="md" onClick={() => setEditTarget(null)}>
+              Hủy
+            </UiButton>
+            <UiButton type="submit" form="admin-release-edit-form" variant="primary" size="md" disabled={editSaving}>
+              {editSaving ? 'Đang lưu…' : 'Lưu thay đổi'}
+            </UiButton>
+          </>
+        }
       >
-        <form onSubmit={saveEditModal} className="space-y-4 text-sm">
+        <form id="admin-release-edit-form" onSubmit={saveEditModal} className="space-y-4 text-sm">
           <div>
             <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Phiên bản</label>
             <UiInput
@@ -552,22 +515,13 @@ export function AdminReleasesTab() {
           </div>
 
           <div>
-            <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Changelog (Markdown)</label>
+            <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Ghi chú cập nhật (Markdown)</label>
             <textarea
               rows={4}
               value={editChangelog}
               onChange={(e) => setEditChangelog(e.target.value)}
               className="w-full px-3 py-2 rounded-xl outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
             />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--ap-border)]">
-            <UiButton type="button" variant="outline" size="md" onClick={() => setEditTarget(null)}>
-              Hủy
-            </UiButton>
-            <UiButton type="submit" variant="primary" size="md" disabled={editSaving}>
-              {editSaving ? 'Đang lưu…' : 'Lưu thay đổi'}
-            </UiButton>
           </div>
         </form>
       </UiDialog>

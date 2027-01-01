@@ -1,5 +1,4 @@
 import {
-  Box,
   Compass,
   Copy,
   Github,
@@ -15,6 +14,8 @@ import type { ReactNode } from 'react';
 import { useTheme } from '@/context/ThemeContext';
 import { useToast } from '@/context/ToastContext';
 import { GoogleAuthButton } from '@/components/GoogleAuthButton';
+import { PhoLabsLogo } from '@/components/PhoLabsLogo';
+import { PwaInstallButton } from '@/components/PwaInstallButton';
 
 export type StoreNavKey = 'discover' | 'ios' | 'macos' | 'windows' | 'web-cli' | 'updates';
 
@@ -69,7 +70,7 @@ export function StoreShell({
       return;
     }
     if (nav === 'updates') {
-      window.location.href = '/#releases';
+      window.location.href = '/?tab=updates';
     } else if (nav === 'discover') {
       window.location.href = '/';
     } else {
@@ -92,12 +93,7 @@ export function StoreShell({
         {/* Brand + Theme Toggle */}
         <div className="flex items-center justify-between gap-2 px-1.5 pb-3.5 mb-3 border-b border-[var(--ap-border)]">
           <a href="/" className="flex items-center gap-2.5 min-w-0 group">
-            <span
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 transition-transform duration-200 group-hover:scale-105"
-              style={{ background: 'var(--ap-blue)' }}
-            >
-              <Box className="w-4 h-4" strokeWidth={2.3} />
-            </span>
+            <PhoLabsLogo className="w-7 h-7 rounded-lg transition-transform duration-200 group-hover:scale-105" />
             <span className="font-display text-[16px] font-bold tight truncate">{siteName}</span>
           </a>
 
@@ -168,7 +164,8 @@ export function StoreShell({
         </nav>
 
         {/* Bottom Utility Actions */}
-        <div className="pt-2.5 mt-3 border-t border-[var(--ap-border)] space-y-0.5">
+        <div className="pt-2.5 mt-3 border-t border-[var(--ap-border)] space-y-1">
+          <PwaInstallButton label="Cài ứng dụng PhoLabs" />
           <button
             type="button"
             onClick={copyAltStore}
@@ -200,12 +197,7 @@ export function StoreShell({
         {/* MOBILE TOP BAR */}
         <header className="lg:hidden sticky top-0 z-30 glass-bar border-b border-[var(--ap-border)] px-4 h-13 flex items-center justify-between gap-2">
           <a href="/" className="flex items-center gap-2 min-w-0">
-            <span
-              className="w-6 h-6 rounded-lg flex items-center justify-center text-white shrink-0"
-              style={{ background: 'var(--ap-blue)' }}
-            >
-              <Box className="w-3.5 h-3.5" strokeWidth={2.3} />
-            </span>
+            <PhoLabsLogo className="w-6.5 h-6.5 rounded-md" />
             <span className="font-display text-[15px] font-bold tight truncate">{siteName}</span>
           </a>
 

@@ -1,36 +1,91 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { FolderKanban, HardDrive, LogOut, Package, Settings } from 'lucide-react';
-import { UiButton } from '@/components/ui/UiButton';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ExternalLink,
+  FolderKanban,
+  HardDrive,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  Package,
+  Settings,
+  Star,
+  Sun,
+  Users,
+  X,
+} from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import type { AdminOverview } from '@/lib/types';
-import { formatBytes } from '@/lib/format';
-import { Navbar } from '@/components/Navbar';
+import { PhoLabsLogo } from '@/components/PhoLabsLogo';
+import { PwaInstallButton } from '@/components/PwaInstallButton';
+import { useTheme } from '@/context/ThemeContext';
 import { useToast } from '@/context/ToastContext';
 
 export interface AdminOutletContext {
-  overview: AdminOverview | null;
+  overview: AdminOverview;
   refreshOverview: () => Promise<void>;
 }
 
-const TABS = [
-  { to: '/admin/projects', label: 'Dự án', icon: FolderKanban },
-  { to: '/admin/releases', label: 'Bản phát hành', icon: Package },
-  { to: '/admin/r2', label: 'Quản lý tệp', icon: HardDrive },
-  { to: '/admin/settings', label: 'Cài đặt Trang chủ', icon: Settings },
+interface NavSection {
+  title: string;
+  items: {
+    to: string;
+    label: string;
+    icon: typeof LayoutDashboard;
+    end?: boolean;
+  }[];
+}
+
+const NAV_SECTIONS: NavSection[] = [
+  {
+    title: 'Điều hành',
+    items: [
+      { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
+      { to: '/admin/projects', label: 'Dự án', icon: FolderKanban },
+      { to: '/admin/releases', label: 'Bản phát hành', icon: Package },
+    ],
+  },
+  {
+    title: 'Cộng đồng',
+    items: [
+      { to: '/admin/users', label: 'Người dùng', icon: Users },
+      { to: '/admin/reviews', label: 'Đánh giá', icon: Star },
+    ],
+  },
+  {
+    title: 'Hệ thống',
+    items: [
+      { to: '/admin/files', label: 'Quản lý tệp', icon: HardDrive },
+      { to: '/admin/settings', label: 'Cài đặt', icon: Settings },
+    ],
+  },
 ];
+
+const ROUTE_TITLES: Record<string, string> = {
+  '/admin': 'Tổng quan',
+  '/admin/projects': 'Quản lý Dự án',
+  '/admin/releases': 'Quản lý Bản phát hành',
+  '/admin/users': 'Quản lý Người dùng',
+  '/admin/reviews': 'Quản lý Đánh giá',
+  '/admin/files': 'Quản lý Tệp lưu trữ',
+  '/admin/settings': 'Cài đặt Trang chủ',
+};
 
 export function AdminLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isDark, toggleTheme } = useTheme();
   const { showToast } = useToast();
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const refreshOverview = useCallback(async () => {
     try {
       const data = await api.getAdminOverview();
       setOverview(data);
-      document.title = `Admin — ${data.siteName}`;
+      document.title = `Quản trị — ${data.siteName}`;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         navigate('/admin/login', { replace: true });
@@ -45,7 +100,7 @@ export function AdminLayout() {
       .then((data) => {
         if (!active) return;
         setOverview(data);
-        document.title = `Admin — ${data.siteName}`;
+        document.title = `Quản trị — ${data.siteName}`;
       })
       .catch((err) => {
         if (!active) return;
@@ -63,124 +118,189 @@ export function AdminLayout() {
     };
   }, [navigate, showToast]);
 
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
   const handleLogout = async () => {
     await api.logout().catch(() => {});
-    showToast('Đã đăng xuất', 'Session cookie đã được xóa.');
+    showToast('Đã đăng xuất', 'Bạn đã đăng xuất khỏi khu vực quản trị.');
     navigate('/admin/login', { replace: true });
   };
 
   if (loading || !overview) {
     return (
-      <div className="min-h-screen flex flex-col bg-[var(--ap-bg)]">
-        <Navbar siteName="PhoLabs" />
-        <main className="flex-1 flex items-center justify-center text-xs text-[var(--ap-muted)]">
-          Đang tải bảng quản trị…
-        </main>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[var(--ap-bg)] text-[var(--ap-muted)]">
+        <PhoLabsLogo className="w-10 h-10 rounded-xl animate-pulse" />
+        <div className="text-sm">Đang tải bảng quản trị…</div>
       </div>
     );
   }
 
-  const r2Pct = Math.min(100, (overview.stats.r2TotalBytes / overview.stats.r2QuotaBytes) * 100);
+  const pageTitle = ROUTE_TITLES[location.pathname] ?? 'Bảng quản trị';
+
+  const sidebarContent = (
+    <>
+      {/* Brand + Theme Toggle */}
+      <div className="flex items-center justify-between gap-2 px-1.5 pb-3.5 mb-3 border-b border-[var(--ap-border)]">
+        <a href="/admin" className="flex items-center gap-2.5 min-w-0">
+          <PhoLabsLogo className="w-8 h-8 rounded-lg" />
+          <div className="min-w-0">
+            <div className="font-display text-[15px] font-bold tight truncate leading-tight">
+              {overview.siteName}
+            </div>
+            <div className="text-[11px] font-semibold text-[var(--ap-blue)]">Quản trị</div>
+          </div>
+        </a>
+
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+          title={isDark ? 'Giao diện sáng' : 'Giao diện tối'}
+          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer text-[var(--ap-muted)] hover:text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] transition-colors shrink-0"
+        >
+          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
+      </div>
+
+      {/* Navigation Sections */}
+      <nav className="flex-1 space-y-5 overflow-y-auto no-scrollbar">
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.title}>
+            <div className="px-2.5 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ap-muted)]">
+              {section.title}
+            </div>
+            <div className="space-y-0.5">
+              {section.items.map(({ to, label, icon: Icon, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  className={({ isActive }) =>
+                    `w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                      isActive
+                        ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
+                        : 'text-[var(--ap-muted)] hover:bg-[var(--ap-card-strong)] hover:text-[var(--ap-text)]'
+                    }`
+                  }
+                >
+                  <span className="inline-flex items-center gap-2.5 truncate">
+                    <Icon className="w-4 h-4 shrink-0" strokeWidth={2} />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  {to === '/admin/users' && overview.stats.totalUsers > 0 ? (
+                    <span className="text-[11px] font-bold tabular px-1.5 py-0.5 rounded-full bg-[var(--ap-card)] text-[var(--ap-muted)]">
+                      {overview.stats.totalUsers}
+                    </span>
+                  ) : null}
+                  {to === '/admin/reviews' && overview.stats.totalReviews > 0 ? (
+                    <span className="text-[11px] font-bold tabular px-1.5 py-0.5 rounded-full bg-[var(--ap-card)] text-[var(--ap-muted)]">
+                      {overview.stats.totalReviews}
+                    </span>
+                  ) : null}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Bottom Utility & Account */}
+      <div className="pt-3 mt-3 border-t border-[var(--ap-border)] space-y-1.5">
+        <PwaInstallButton label="Cài PhoLabs Admin" />
+
+        <a
+          href="/"
+          className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-[var(--ap-muted)] hover:text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] transition-colors"
+        >
+          <span>Xem Trang chủ</span>
+          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+        </a>
+
+        <div className="flex items-center justify-between gap-2 px-2.5 pt-2 mt-1 border-t border-[var(--ap-border)]">
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-[var(--ap-text)] truncate">{overview.adminUser}</div>
+            <div className="text-[11px] text-[var(--ap-muted)]">Quản trị viên</div>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Đăng xuất"
+            aria-label="Đăng xuất"
+            className="h-8 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ap-red)] hover:bg-[var(--ap-red-bg)] cursor-pointer transition-colors shrink-0"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Thoát</span>
+          </button>
+        </div>
+      </div>
+    </>
+  );
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--ap-bg)]">
-      <Navbar siteName={overview.siteName} />
+    <div className="min-h-screen flex bg-[var(--ap-bg)] text-[var(--ap-text)]">
+      {/* DESKTOP FIXED LEFT SIDEBAR */}
+      <aside
+        aria-label="Điều hướng quản trị"
+        className="hidden lg:flex lg:flex-col lg:w-[244px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-[var(--ap-border)] bg-[var(--ap-bg-alt)] px-3.5 py-4"
+      >
+        {sidebarContent}
+      </aside>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
-        {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                style={{ background: 'var(--ap-green-bg)', color: 'var(--ap-green)' }}
-              >
-                <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--ap-green)' }} />
-                <span>Admin</span>
-              </span>
-              <span className="text-[13px] font-medium text-[var(--ap-muted)]">
-                Phiên làm việc: {overview.adminUser}
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tight">Quản lý Ứng dụng &amp; Bản phát hành</h1>
-          </div>
-
-          <UiButton variant="outline" size="sm" icon={<LogOut />} onClick={handleLogout}>
-            Đăng xuất
-          </UiButton>
-        </div>
-
-        {/* Flat 3-Column KPI Strip */}
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--ap-border)] border-y border-[var(--ap-border)] mb-5">
-          <div className="py-3.5 md:pr-5">
-            <div className="text-xs font-medium text-[var(--ap-muted)]">Dung lượng lưu trữ</div>
-            <div className="flex items-baseline justify-between gap-2 mt-0.5">
-              <span className="text-[15px] font-bold">
-                {overview.stats.r2TotalBytes > 0 ? formatBytes(overview.stats.r2TotalBytes) : '0 B'}
-              </span>
-              <span className="text-xs tabular text-[var(--ap-muted)]">
-                / 10 GB · {overview.stats.r2ObjectCount} tệp
-              </span>
-            </div>
-            <div className="h-1 rounded-full overflow-hidden mt-2 bg-[var(--ap-border)]">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${Math.max(r2Pct, overview.stats.r2ObjectCount > 0 ? 2 : 0)}%`,
-                  background: 'var(--ap-blue)',
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="py-3.5 md:px-5">
-            <div className="text-xs font-medium text-[var(--ap-muted)]">Tổng lượt tải xuống</div>
-            <div className="flex items-baseline gap-2.5 mt-0.5">
-              <span className="text-2xl font-bold tabular">
-                {overview.stats.totalDownloads.toLocaleString('vi-VN')}
-              </span>
-              <span className="text-xs font-medium" style={{ color: 'var(--ap-green)' }}>
-                Tải miễn phí trực tiếp
-              </span>
-            </div>
-          </div>
-
-          <div className="py-3.5 md:pl-5">
-            <div className="text-xs font-medium text-[var(--ap-muted)]">Ứng dụng &amp; Phiên bản</div>
-            <div className="text-2xl font-bold tabular mt-0.5">
-              {overview.stats.totalProjects}{' '}
-              <span className="text-[13px] font-medium text-[var(--ap-muted)]">ứng dụng</span> ·{' '}
-              {overview.stats.totalReleases}{' '}
-              <span className="text-[13px] font-medium text-[var(--ap-muted)]">phiên bản</span>
-            </div>
-            <div className="text-xs mt-0.5 tabular text-[var(--ap-muted)]">
-              {overview.stats.liveProjects} đang phát hành • {overview.stats.liveReleases} bản sẵn sàng
-            </div>
-          </div>
-        </div>
-
-        {/* Flat Underline Navigation Tabs */}
-        <nav className="flex flex-wrap items-center gap-1 border-b border-[var(--ap-border)] mb-5">
-          {TABS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                `px-3.5 py-2.5 -mb-px text-sm font-semibold inline-flex items-center gap-1.5 border-b-2 transition-colors ${
-                  isActive
-                    ? 'border-[var(--ap-blue)] text-[var(--ap-blue)]'
-                    : 'border-transparent text-[var(--ap-muted)] hover:text-[var(--ap-text)]'
-                }`
-              }
+      {/* MOBILE DRAWER */}
+      {mobileMenuOpen ? (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div
+            className="animate-dialog-backdrop fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 w-[264px] max-w-[82vw] h-full flex flex-col bg-[var(--ap-bg-alt)] border-r border-[var(--ap-border)] px-3.5 py-4 shadow-2xl">
+            <button
+              type="button"
+              aria-label="Đóng menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ap-muted)] hover:text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] cursor-pointer"
             >
-              <Icon className="w-4 h-4" strokeWidth={2} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
-        </nav>
+              <X className="w-4 h-4" />
+            </button>
+            {sidebarContent}
+          </aside>
+        </div>
+      ) : null}
 
-        <Outlet context={{ overview, refreshOverview } satisfies AdminOutletContext} />
-      </main>
+      {/* MAIN CONTENT COLUMN */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Sticky Top Header */}
+        <header className="sticky top-0 z-20 glass-bar border-b border-[var(--ap-border)] px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              aria-label="Mở menu quản trị"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] cursor-pointer shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <h1 className="text-lg sm:text-xl font-bold tight truncate">{pageTitle}</h1>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="/"
+              className="lg:hidden h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1 border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)]"
+            >
+              <span>Trang chủ</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </header>
+
+        {/* Active Route View */}
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 animate-page-in">
+          <Outlet context={{ overview, refreshOverview } satisfies AdminOutletContext} />
+        </main>
+      </div>
     </div>
   );
 }
