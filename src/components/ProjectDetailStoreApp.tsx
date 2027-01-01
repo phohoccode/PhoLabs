@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   Bug,
+  ChevronDown,
+  ChevronUp,
   Download,
   ExternalLink,
   Github,
@@ -42,6 +43,81 @@ export interface ProjectDetailStoreProps {
   shareUrl: string;
   altStoreSourceUrl: string;
   initialUser?: PublicUser | null;
+}
+
+function CollapsibleMarkdown({
+  html,
+  maxHeight,
+  className = 'ap-prose',
+}: {
+  html: string;
+  maxHeight: number;
+  className?: string;
+}) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [canCollapse, setCanCollapse] = useState(false);
+  const [fullHeight, setFullHeight] = useState<number>(0);
+
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const h = el.scrollHeight;
+      setFullHeight(h);
+      setCanCollapse(h > maxHeight + 24);
+    };
+
+    measure();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    return undefined;
+  }, [html, maxHeight]);
+
+  const isCollapsed = canCollapse && !expanded;
+
+  return (
+    <div>
+      <div
+        className="relative overflow-hidden transition-[max-height] duration-300 ease-out"
+        style={{
+          maxHeight: !canCollapse
+            ? undefined
+            : expanded
+              ? `${Math.max(fullHeight + 16, maxHeight)}px`
+              : `${maxHeight}px`,
+        }}
+      >
+        <div ref={contentRef} className={className} dangerouslySetInnerHTML={{ __html: html }} />
+        {isCollapsed ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-20"
+            style={{
+              background: 'linear-gradient(to bottom, transparent 0%, var(--ap-bg) 92%)',
+            }}
+          />
+        ) : null}
+      </div>
+
+      {canCollapse ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ap-blue)] hover:opacity-80 cursor-pointer transition-opacity"
+        >
+          <span>{expanded ? 'Thu gọn' : 'Xem toàn bộ'}</span>
+          {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 function getInstallSteps(platform: string): { title: string; steps: string[] } {
@@ -464,18 +540,15 @@ function ProjectDetailContent({
           {/* 1. HORIZONTAL SCREENSHOT GALLERY + LIGHTBOX (Image 5) */}
           <ScreenshotGallery project={project} />
 
-          {/* 2. ABOUT THIS APP (Image 5) */}
+          {/* 2. ABOUT THIS APP */}
           <Reveal>
             <section className="space-y-4">
-              <div className="inline-flex items-center gap-2">
-                <h2 className="text-xl sm:text-2xl font-bold tight">Giới thiệu về ứng dụng này</h2>
-                <ArrowRight className="w-5 h-5 text-[var(--ap-muted)]" />
-              </div>
+              <h2 className="text-xl sm:text-2xl font-bold tight">Giới thiệu về ứng dụng này</h2>
 
               {project.description_md ? (
-                <div
-                  className="ap-prose"
-                  dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(project.description_md) }}
+                <CollapsibleMarkdown
+                  html={renderSafeMarkdown(project.description_md)}
+                  maxHeight={260}
                 />
               ) : (
                 <p className="text-sm leading-relaxed text-[var(--ap-muted)]">{project.tagline}</p>
@@ -506,9 +579,10 @@ function ProjectDetailContent({
                     {formatDate(latestRelease.released_at)}
                   </span>
                 </div>
-                <div
+                <CollapsibleMarkdown
+                  html={renderSafeMarkdown(latestRelease.changelog_md)}
+                  maxHeight={180}
                   className="ap-prose text-sm sm:text-[15px]"
-                  dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(latestRelease.changelog_md) }}
                 />
               </section>
             </Reveal>
