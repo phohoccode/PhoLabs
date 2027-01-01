@@ -9,7 +9,7 @@ import {
   serializeProject,
 } from '../../../worker/lib/db';
 import { getAuthenticatedUserFromRequest } from '../../../worker/lib/userAuth';
-import { platformLabel } from '../../lib/format';
+import { formatBytes, isLiveDownloadable, platformLabel } from '../../lib/format';
 import type { Project, Release } from '../../lib/types';
 
 const slug = (Astro.params.slug || '').trim().toLowerCase();
@@ -72,60 +72,139 @@ const releases = projectRow
     ).results as unknown as Release[])
   : [];
 
-const latestLive = releases.find((r) => r.status === 'live' && r.r2_key) ?? null;
+const latestLive = releases.find((r) => isLiveDownloadable(r)) ?? null;
 const origin = Astro.site?.origin || Astro.url.origin;
 const shareUrl = project ? `${origin}/projects/${project.slug}` : origin;
 const altStoreSourceUrl = `${origin}/source.json`;
 
+const platformFilterParam =
+  project && (project.platform === 'web' || project.platform === 'cli' || project.platform === 'lib')
+    ? 'web-cli'
+    : project?.platform || 'ios';
+
+const primaryImagePath =
+  project?.cover_url || project?.screenshot_urls?.[0] || project?.icon_url || '/og-default.png';
+const primaryImageUrl = primaryImagePath.startsWith('http')
+  ? primaryImagePath
+  : `${origin}${primaryImagePath}`;
+
+const toIsoDate = (raw?: string) => {
+  if (!raw) return undefined;
+  const normalized = raw.includes('T') ? raw : raw.replace(' ', 'T') + 'Z';
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+};
+
 const softwareJsonLd = project
-  ? {
-      '@context': 'https://schema.org',
-      '@type': 'SoftwareApplication',
-      name: project.name,
-      description: project.tagline,
-      operatingSystem: platformLabel(project.platform),
-      applicationCategory: 'UtilitiesApplication',
-      url: shareUrl,
-      ...(latestLive
-        ? {
-            softwareVersion: latestLive.version,
-            downloadUrl: `${origin}/api/download/${latestLive.id}`,
-            fileSize: latestLive.file_size_bytes ? `${latestLive.file_size_bytes} bytes` : undefined,
-          }
-        : {}),
-      ...(project.cover_url ? { image: `${origin}${project.cover_url}` } : {}),
-      ...(project.review_count && project.review_count > 0
-        ? {
-            aggregateRating: {
-              '@type': 'AggregateRating',
-              ratingValue: project.avg_rating,
-              ratingCount: project.review_count,
-              bestRating: 5,
-              worstRating: 1,
-            },
-          }
-        : {}),
-      offers: {
-        '@type': 'Offer',
-        price: '0',
-        priceCurrency: 'USD',
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: project.name,
+        description: project.tagline,
+        operatingSystem: platformLabel(project.platform),
+        applicationCategory: 'UtilitiesApplication',
+        inLanguage: 'vi-VN',
+        isAccessibleForFree: true,
+        url: shareUrl,
+        image: primaryImageUrl,
+        ...(project.screenshot_urls && project.screenshot_urls.length > 0
+          ? {
+              screenshot: project.screenshot_urls.map((u) =>
+                u.startsWith('http') ? u : `${origin}${u}`
+              ),
+            }
+          : {}),
+        author: {
+          '@type': 'Organization',
+          name: settings.site_name,
+          url: origin,
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: settings.site_name,
+          url: origin,
+        },
+        ...(toIsoDate(project.created_at) ? { datePublished: toIsoDate(project.created_at) } : {}),
+        ...(toIsoDate(latestLive?.released_at || project.updated_at)
+          ? { dateModified: toIsoDate(latestLive?.released_at || project.updated_at) }
+          : {}),
+        ...(latestLive
+          ? {
+              softwareVersion: latestLive.version,
+              downloadUrl: `${origin}/api/download/${latestLive.id}`,
+              fileSize:
+                latestLive.file_size_bytes > 0 ? formatBytes(latestLive.file_size_bytes) : undefined,
+            }
+          : {}),
+        ...(project.review_count && project.review_count > 0
+          ? {
+              aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: project.avg_rating,
+                ratingCount: project.review_count,
+                bestRating: 5,
+                worstRating: 1,
+              },
+            }
+          : {}),
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+          availability: 'https://schema.org/InStock',
+        },
+        license: project.license || 'MIT',
       },
-      license: project.license || 'MIT',
-    }
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: settings.site_name,
+            item: `${origin}/`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: platformLabel(project.platform),
+            item: `${origin}/?platform=${platformFilterParam}`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: project.name,
+            item: shareUrl,
+          },
+        ],
+      },
+    ]
   : undefined;
+
+const seoTitle = project
+  ? `${project.name} — Tải miễn phí cho ${platformLabel(project.platform)} | ${settings.site_name}`
+  : `Không tìm thấy ứng dụng — ${settings.site_name}`;
+const seoDescription = project
+  ? project.tagline.length > 160
+    ? `${project.tagline.slice(0, 157).trimEnd()}…`
+    : project.tagline
+  : 'Ứng dụng không tồn tại hoặc đã bị ẩn.';
 
 Astro.response.headers.set(
   'Cache-Control',
-  initialUser ? 'private, no-store' : 'public, max-age=0, must-revalidate'
+  initialUser ? 'private, no-store' : 'public, max-age=30, s-maxage=120, stale-while-revalidate=600'
 );
 ---
 
 <BaseLayout
-  title={project ? `${project.name} — ${settings.site_name}` : `Không tìm thấy ứng dụng — ${settings.site_name}`}
-  description={project ? project.tagline : 'Ứng dụng không tồn tại hoặc đã bị ẩn.'}
+  title={seoTitle}
+  description={seoDescription}
   siteName={settings.site_name}
   ogType="article"
-  ogImage={project?.cover_url || project?.screenshot_urls?.[0] || project?.icon_url || undefined}
+  ogImage={project ? primaryImagePath : undefined}
+  ogImageAlt={project ? `${project.name} — ${platformLabel(project.platform)}` : undefined}
   noindex={!project}
   jsonLd={softwareJsonLd}
 >

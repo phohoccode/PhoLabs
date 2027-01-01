@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ExternalLink,
   FolderKanban,
@@ -146,7 +146,7 @@ export function AdminLayout() {
     <>
       {/* Brand + Theme Toggle */}
       <div className="flex items-center justify-between gap-2 px-1.5 pb-3.5 mb-3 border-b border-[var(--ap-border)]">
-        <a href="/admin" className="flex items-center gap-2.5 min-w-0">
+        <Link to="/admin" className="flex items-center gap-2.5 min-w-0">
           <PhoLabsLogo className="w-8 h-8 rounded-lg" />
           <div className="min-w-0">
             <div className="font-display text-[15px] font-bold tight truncate leading-tight">
@@ -154,7 +154,7 @@ export function AdminLayout() {
             </div>
             <div className="text-[11px] font-semibold text-[var(--ap-blue)]">Quản trị</div>
           </div>
-        </a>
+        </Link>
 
         <button
           type="button"

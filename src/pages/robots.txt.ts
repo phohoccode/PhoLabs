@@ -5,10 +5,10 @@ export const GET: APIRoute = ({ site, request }) => {
   const content = [
     'User-agent: *',
     'Allow: /',
+    'Allow: /api/media/',
     'Disallow: /admin',
     'Disallow: /admin/',
-    'Disallow: /api/admin/',
-    'Disallow: /api/auth/',
+    'Disallow: /api/',
     '',
     `Sitemap: ${origin}/sitemap.xml`,
     '',

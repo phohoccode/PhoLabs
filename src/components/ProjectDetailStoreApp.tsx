@@ -211,6 +211,7 @@ function ProjectDetailContent({
                 variant="primary"
                 size="sm"
                 href={`/api/download/${rel.id}`}
+                rel="nofollow"
                 icon={<Download />}
               >
                 Tải về
@@ -401,6 +402,7 @@ function ProjectDetailContent({
             {latestLive ? (
               <a
                 href={`/api/download/${latestLive.id}`}
+                rel="nofollow"
                 className="font-display w-full sm:w-auto h-11 px-6 rounded-xl inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#0071E3] hover:bg-[#0066CC] active:scale-[0.98] transition-all shadow-lg"
               >
                 <Download className="w-4 h-4" />

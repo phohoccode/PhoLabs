@@ -15,6 +15,7 @@ interface Props {
   description?: string;
   canonical?: string;
   ogImage?: string;
+  ogImageAlt?: string;
   ogType?: 'website' | 'article';
   siteName?: string;
   noindex?: boolean;
@@ -26,31 +27,46 @@ const {
   description = 'Kho ứng dụng miễn phí và mã nguồn mở của PhoLabs — gọn nhẹ, không quảng cáo, tôn trọng quyền riêng tư.',
   canonical,
   ogImage,
+  ogImageAlt,
   ogType = 'website',
   siteName = 'PhoLabs',
   noindex = false,
   jsonLd,
 } = Astro.props;
 
-const canonicalUrl = canonical || new URL(Astro.url.pathname, Astro.site || Astro.url.origin).toString();
+if (noindex) {
+  Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+}
+
+const origin = Astro.site?.origin || Astro.url.origin;
+const canonicalUrl = canonical || new URL(Astro.url.pathname, origin).toString();
 const isAdminPath = Astro.url.pathname.startsWith('/admin');
 const manifestHref = isAdminPath ? '/manifest-admin.webmanifest' : '/manifest.webmanifest';
-const resolvedOgImage = ogImage
-  ? ogImage.startsWith('http')
-    ? ogImage
-    : new URL(ogImage, Astro.site || Astro.url.origin).toString()
+const effectiveOgImage = ogImage || (!noindex ? '/og-default.png' : undefined);
+const isDefaultOg = effectiveOgImage === '/og-default.png';
+const resolvedOgImage = effectiveOgImage
+  ? effectiveOgImage.startsWith('http')
+    ? effectiveOgImage
+    : new URL(effectiveOgImage, origin).toString()
   : undefined;
+const resolvedOgAlt = ogImageAlt || title;
 ---
 
 <!doctype html>
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
-    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
+    {!noindex && (
+      <>
+        <link rel="alternate" hreflang="vi" href={canonicalUrl} />
+        <link rel="alternate" hreflang="x-default" href={canonicalUrl} />
+      </>
+    )}
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
 
     <!-- Brand Icons & PWA (User + Admin route support) -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -70,18 +86,34 @@ const resolvedOgImage = ogImage
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
-    {resolvedOgImage && <meta property="og:image" content={resolvedOgImage} />}
+    {resolvedOgImage && (
+      <>
+        <meta property="og:image" content={resolvedOgImage} />
+        <meta property="og:image:alt" content={resolvedOgAlt} />
+        {isDefaultOg && (
+          <>
+            <meta property="og:image:width" content="1200" />
+            <meta property="og:image:height" content="630" />
+          </>
+        )}
+      </>
+    )}
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content={resolvedOgImage ? 'summary_large_image' : 'summary'} />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    {resolvedOgImage && <meta name="twitter:image" content={resolvedOgImage} />}
+    {resolvedOgImage && (
+      <>
+        <meta name="twitter:image" content={resolvedOgImage} />
+        <meta name="twitter:image:alt" content={resolvedOgAlt} />
+      </>
+    )}
 
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 
-    <!-- Smooth View Transitions between Astro routes -->
-    <ClientRouter />
+    <!-- Smooth View Transitions between public Astro routes (disabled on /admin React Router SPA) -->
+    {!isAdminPath && <ClientRouter />}
 
     <!-- Zero-FOUC Light/Dark theme bootstrap (persists across View Transitions) -->
     <script is:inline>
@@ -98,9 +130,23 @@ const resolvedOgImage = ogImage
         applyTheme();
         document.addEventListener('astro:after-swap', applyTheme);
         if ('serviceWorker' in navigator) {
-          window.addEventListener('load', function () {
-            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
-          });
+          var isLocal =
+            location.hostname === 'localhost' ||
+            location.hostname === '127.0.0.1';
+          if (isLocal) {
+            navigator.serviceWorker
+              .getRegistrations()
+              .then(function (regs) {
+                regs.forEach(function (r) {
+                  r.unregister();
+                });
+              })
+              .catch(function () {});
+          } else {
+            window.addEventListener('load', function () {
+              navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+            });
+          }
         }
       })();
     </script>

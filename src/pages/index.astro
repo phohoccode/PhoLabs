@@ -81,27 +81,46 @@ const altStoreSourceUrl = `${origin}/source.json`;
 const jsonLd = [
   {
     '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: settings.site_name,
+    url: origin,
+    logo: `${origin}/icons/icon-512.png`,
+    ...(settings.github_url ? { sameAs: [settings.github_url] } : {}),
+  },
+  {
+    '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: settings.site_name,
     url: origin,
+    inLanguage: 'vi-VN',
     description: settings.hero_subtitle,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${origin}/?q={search_term_string}`,
+      },
+      'query-input': 'required name=search_term_string',
+    },
   },
   {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: `${settings.site_name} — Ứng dụng miễn phí & mã nguồn mở`,
+    numberOfItems: projects.length,
     itemListElement: projects.map((p, index) => ({
       '@type': 'ListItem',
       position: index + 1,
       url: `${origin}/projects/${p.slug}`,
       name: p.name,
+      description: p.tagline,
     })),
   },
 ];
 
 Astro.response.headers.set(
   'Cache-Control',
-  initialUser ? 'private, no-store' : 'public, max-age=0, must-revalidate'
+  initialUser ? 'private, no-store' : 'public, max-age=30, s-maxage=120, stale-while-revalidate=600'
 );
 ---
 
@@ -109,7 +128,8 @@ Astro.response.headers.set(
   title={`${settings.site_name} — Kho ứng dụng miễn phí & mã nguồn mở`}
   description={settings.hero_subtitle}
   siteName={settings.site_name}
-  ogImage={projects[0]?.cover_url || projects[0]?.icon_url || undefined}
+  ogImage={projects[0]?.cover_url || '/og-default.png'}
+  ogImageAlt={`${settings.site_name} — Kho ứng dụng miễn phí & mã nguồn mở`}
   jsonLd={jsonLd}
 >
   <PlayStoreApp

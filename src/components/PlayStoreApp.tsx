@@ -75,6 +75,10 @@ function PlayStoreContent({
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
       const qs = params.get('platform');
+      const q = params.get('q');
+      if (q) {
+        setSearchQuery(q);
+      }
       if (tab === 'updates' || window.location.hash === '#releases') {
         setActiveNav('updates');
       } else if (qs === 'ios' || qs === 'macos' || qs === 'windows' || qs === 'web-cli') {
@@ -285,6 +289,7 @@ function PlayStoreContent({
                 variant="primary"
                 size="sm"
                 href={`/api/download/${rel.id}`}
+                rel="nofollow"
                 icon={<Download />}
               >
                 Tải về
@@ -422,6 +427,7 @@ function PlayStoreContent({
                               variant="primary"
                               size="sm"
                               href={`/api/download/${liveRel.id}`}
+                              rel="nofollow"
                             >
                               Tải về
                             </UiButton>
@@ -497,6 +503,7 @@ function PlayStoreContent({
                                 variant="soft"
                                 size="sm"
                                 href={`/api/download/${liveRel.id}`}
+                              rel="nofollow"
                               >
                                 Tải về
                               </UiButton>

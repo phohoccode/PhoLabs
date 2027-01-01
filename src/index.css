@@ -63,6 +63,7 @@
 
 html {
   scroll-behavior: smooth;
+  touch-action: manipulation;
   font-family: var(--font-sans);
   background-color: var(--ap-bg);
   color: var(--ap-text);

@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+Astro.response.status = 404;
+---
+
+<BaseLayout
+  title="Không tìm thấy trang — PhoLabs"
+  description="Trang bạn đang tìm không tồn tại hoặc đã được di chuyển."
+  noindex={true}
+>
+  <main class="min-h-screen flex items-center justify-center px-6 py-16 bg-[var(--ap-bg)] text-[var(--ap-text)]">
+    <div class="max-w-md w-full text-center space-y-5">
+      <img
+        src="/icons/icon-192.png"
+        alt="PhoLabs"
+        width="64"
+        height="64"
+        class="w-16 h-16 rounded-2xl mx-auto shadow-md"
+      />
+      <div class="space-y-2">
+        <div class="text-xs font-bold uppercase tracking-widest text-[var(--ap-blue)]">Lỗi 404</div>
+        <h1 class="text-2xl sm:text-3xl font-bold tight">Không tìm thấy trang</h1>
+        <p class="text-sm leading-relaxed text-[var(--ap-muted)]">
+          Đường dẫn bạn truy cập không tồn tại hoặc ứng dụng đã được ẩn khỏi kho.
+        </p>
+      </div>
+      <div class="pt-1">
+        <a
+          href="/"
+          class="font-display h-11 px-6 rounded-full inline-flex items-center justify-center text-sm font-semibold text-white bg-[#0071E3] hover:bg-[#0066CC] transition-colors"
+        >
+          Quay về Kho ứng dụng
+        </a>
+      </div>
+    </div>
+  </main>
+</BaseLayout>

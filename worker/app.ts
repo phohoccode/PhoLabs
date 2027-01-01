@@ -26,6 +26,10 @@ apiApp.use('/api/*', async (c, next) => {
   await next();
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  const reqPath = new URL(c.req.url).pathname;
+  if (!reqPath.startsWith('/api/media/')) {
+    c.header('X-Robots-Tag', 'noindex, nofollow');
+  }
 });
 
 apiApp.route('/api', publicRoutes);

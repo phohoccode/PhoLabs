@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Mail, Share2 } from 'lucide-react';
 import { UiDialog } from '@/components/ui/UiDialog';
+import { Input } from '@ui-sdk/react/input';
 import { UiButton } from '@/components/ui/UiButton';
 import { AppIconSvg } from '@/components/AppIconSvg';
 import { useToast } from '@/context/ToastContext';
@@ -190,21 +191,21 @@ export function ShareDialog({
             size="md"
             icon={<Share2 />}
             onClick={handleNativeShare}
-            className="w-full"
+            className="w-full max-w-full overflow-hidden"
           >
-            Chia sẻ qua ứng dụng trên thiết bị (Zalo, Messenger…)
+            <span className="truncate">Chia sẻ qua Zalo, Messenger…</span>
           </UiButton>
         ) : null}
 
         {/* Social & Messaging Platform Grid */}
-        <div className="grid grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-4 gap-2">
           {channels.map((ch) => (
             <a
               key={ch.id}
               href={ch.href}
               target={ch.id === 'email' ? undefined : '_blank'}
               rel={ch.id === 'email' ? undefined : 'noopener noreferrer'}
-              className="group flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl border border-[var(--ap-border)] bg-[var(--ap-card)] hover:border-[var(--ap-border-strong)] hover:bg-[var(--ap-bg-alt)] transition-all text-center"
+              className="group flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--ap-border)] bg-[var(--ap-card)] hover:border-[var(--ap-border-strong)] hover:bg-[var(--ap-bg-alt)] transition-all text-center min-w-0"
             >
               <span
                 className="w-10 h-10 rounded-full flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105"
@@ -212,7 +213,7 @@ export function ShareDialog({
               >
                 {ch.icon}
               </span>
-              <span className="text-xs font-semibold text-[var(--ap-text)] truncate max-w-full">
+              <span className="text-[11px] sm:text-xs font-semibold text-[var(--ap-text)] truncate max-w-full">
                 {ch.label}
               </span>
             </a>
@@ -223,7 +224,7 @@ export function ShareDialog({
         <div className="space-y-1.5">
           <div className="text-xs font-semibold text-[var(--ap-muted)]">Liên kết trực tiếp</div>
           <div className="flex items-center gap-2 p-1.5 pl-3 rounded-xl border border-[var(--ap-border)] bg-[var(--ap-card)]">
-            <input
+            <Input
               type="text"
               readOnly
               value={shareUrl}
