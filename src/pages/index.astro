@@ -2,17 +2,20 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { PlayStoreApp } from '../components/PlayStoreApp';
 import {
+  getProjectRatingStatsMap,
   getSiteSettings,
   type ProjectRow,
   type ReleaseRow,
   type ReleaseWithProjectRow,
   serializeProject,
 } from '../../worker/lib/db';
+import { getAuthenticatedUserFromRequest } from '../../worker/lib/userAuth';
 import type { Project, ReleaseWithProject } from '../lib/types';
 
-const db = Astro.locals.runtime.env.DB;
+const env = Astro.locals.runtime.env;
+const db = env.DB;
 
-const [settings, projectsRes, releasesRes, metricsRes] = await Promise.all([
+const [settings, projectsRes, releasesRes, metricsRes, ratingsMap, initialUser] = await Promise.all([
   getSiteSettings(db),
   db
     .prepare(
@@ -41,6 +44,8 @@ const [settings, projectsRes, releasesRes, metricsRes] = await Promise.all([
          (SELECT COALESCE(SUM(download_count), 0) FROM releases) AS total_downloads`
     )
     .first<{ total_projects: number; total_downloads: number }>(),
+  getProjectRatingStatsMap(db),
+  getAuthenticatedUserFromRequest(Astro.request, env),
 ]);
 
 const latestByProject = new Map<number, ReleaseRow>();
@@ -55,11 +60,16 @@ for (const rel of releasesRes.results) {
   );
 }
 
-const projects = projectsRes.results.map((row) => ({
-  ...serializeProject(row),
-  latest_release: latestByProject.get(row.id) ?? null,
-  total_downloads: downloadsByProject.get(row.id) ?? 0,
-})) as unknown as Project[];
+const projects = projectsRes.results.map((row) => {
+  const stat = ratingsMap.get(row.id);
+  return {
+    ...serializeProject(row),
+    latest_release: latestByProject.get(row.id) ?? null,
+    total_downloads: downloadsByProject.get(row.id) ?? 0,
+    avg_rating: stat?.avg_rating ?? 0,
+    review_count: stat?.review_count ?? 0,
+  };
+}) as unknown as Project[];
 
 const releases = releasesRes.results as unknown as ReleaseWithProject[];
 const totalProjects = metricsRes?.total_projects ?? projects.length;
@@ -89,7 +99,10 @@ const jsonLd = [
   },
 ];
 
-Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+Astro.response.headers.set(
+  'Cache-Control',
+  initialUser ? 'private, no-store' : 'public, max-age=0, must-revalidate'
+);
 ---
 
 <BaseLayout
@@ -107,5 +120,6 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate'
     totalProjects={totalProjects}
     totalDownloads={totalDownloads}
     altStoreSourceUrl={altStoreSourceUrl}
+    initialUser={initialUser}
   />
 </BaseLayout>

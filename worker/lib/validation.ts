@@ -5,6 +5,7 @@ export const PROJECT_STATUSES = ['live', 'beta', 'plan', 'draft', 'archived'] as
 export const PROJECT_LAYOUTS = ['wide', 'half', 'compact'] as const;
 export const RELEASE_CHANNELS = ['stable', 'beta', 'nightly'] as const;
 export const RELEASE_STATUSES = ['live', 'draft', 'plan'] as const;
+export const REVIEW_DEVICES = ['phone', 'desktop', 'tablet'] as const;
 
 export const ALLOWED_MEDIA_MIMES = new Set([
   'image/png',
@@ -51,6 +52,7 @@ export const createProjectSchema = z.object({
   license: z.string().trim().max(40).optional().default('MIT'),
   icon_key: z.string().trim().max(240).optional().default(''),
   cover_key: z.string().trim().max(240).optional().default(''),
+  screenshot_keys: z.array(z.string().trim().min(1).max(240)).max(12).optional().default([]),
   accent_gradient: z.string().trim().max(200).optional().default(''),
   sort_order: z.number().int().min(0).max(100000).optional(),
   is_visible: z.boolean().optional().default(true),
@@ -105,6 +107,16 @@ export const settingsSchema = z.object({
 
 export const deleteR2ObjectsSchema = z.object({
   keys: z.array(z.string().min(1).max(300)).min(1).max(100),
+});
+
+export const createReviewSchema = z.object({
+  rating: z.number().int().min(1, 'Vui lòng chọn từ 1 đến 5 sao').max(5),
+  device_type: z.enum(REVIEW_DEVICES).default('phone'),
+  comment: z.string().trim().max(2000, 'Đánh giá tối đa 2000 ký tự').optional().default(''),
+});
+
+export const voteReviewSchema = z.object({
+  helpful: z.boolean(),
 });
 
 export function isSafeR2Key(key: string): boolean {

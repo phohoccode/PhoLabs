@@ -44,12 +44,12 @@ export function AdminSettingsTab() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-3xl p-6 sm:p-8 space-y-5 text-xs border border-[var(--ap-border)] bg-[var(--ap-card-strong)]"
+      className="rounded-xl p-4 sm:p-6 space-y-5 text-sm border border-[var(--ap-border)] bg-[var(--ap-bg)]"
     >
       <div>
-        <h2 className="text-base font-bold">Cài đặt Trang chủ</h2>
+        <h2 className="text-lg font-bold">Cài đặt Trang chủ</h2>
         <p className="mt-1 text-[var(--ap-muted)]">
-          Mọi thay đổi lưu vào Cloudflare D1 và áp dụng ngay ngoài Trang chủ không cần deploy lại.
+          Mọi thay đổi được lưu trực tiếp và áp dụng ngay ngoài Trang chủ.
         </p>
       </div>
 
@@ -103,12 +103,12 @@ export function AdminSettingsTab() {
         </div>
         <div>
           <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
-            Domain R2 công khai (tùy chọn)
+            Tên miền tải tệp riêng (tùy chọn)
           </label>
           <UiInput
             value={settings.r2_public_domain}
             onValueChange={(v) => setSettings({ ...settings, r2_public_domain: v })}
-            placeholder="dl.phodev.xyz"
+            placeholder="dl.pholabs.vn"
             inputClassName="font-mono"
           />
         </div>

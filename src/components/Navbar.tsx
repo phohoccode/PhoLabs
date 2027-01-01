@@ -12,7 +12,7 @@ export function Navbar({ siteName }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 glass-bar border-b border-[var(--ap-border)]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-13 flex items-center justify-between gap-3">
-        <a href="/" className="flex items-center gap-2 text-sm font-bold tracking-tight text-[var(--ap-text)]">
+        <a href="/" className="font-display flex items-center gap-2 text-[15px] font-bold tracking-tight text-[var(--ap-text)]">
           <span
             className="w-6 h-6 rounded-lg flex items-center justify-center text-white shrink-0"
             style={{ background: 'var(--ap-blue)' }}
@@ -23,7 +23,7 @@ export function Navbar({ siteName }: NavbarProps) {
         </a>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center p-0.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-card)] text-xs font-semibold">
+          <div className="flex items-center p-0.5 rounded-full border border-[var(--ap-border)] bg-[var(--ap-card)] text-[13px] font-semibold">
             <a
               href="/"
               className="px-3 py-1 rounded-full inline-flex items-center gap-1.5 text-[var(--ap-muted)] hover:text-[var(--ap-text)] transition-colors"

@@ -15,8 +15,8 @@ export interface AdminOutletContext {
 
 const TABS = [
   { to: '/admin/projects', label: 'Dự án', icon: FolderKanban },
-  { to: '/admin/releases', label: 'Releases & R2', icon: Package },
-  { to: '/admin/r2', label: 'R2 Explorer', icon: HardDrive },
+  { to: '/admin/releases', label: 'Bản phát hành', icon: Package },
+  { to: '/admin/r2', label: 'Quản lý tệp', icon: HardDrive },
   { to: '/admin/settings', label: 'Cài đặt Trang chủ', icon: Settings },
 ];
 
@@ -72,7 +72,7 @@ export function AdminLayout() {
   if (loading || !overview) {
     return (
       <div className="min-h-screen flex flex-col bg-[var(--ap-bg)]">
-        <Navbar siteName="ipa.phodev.xyz" />
+        <Navbar siteName="PhoLabs" />
         <main className="flex-1 flex items-center justify-center text-xs text-[var(--ap-muted)]">
           Đang tải bảng quản trị…
         </main>
@@ -86,9 +86,9 @@ export function AdminLayout() {
     <div className="min-h-screen flex flex-col bg-[var(--ap-bg)]">
       <Navbar siteName={overview.siteName} />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-7">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
         {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span
@@ -98,24 +98,31 @@ export function AdminLayout() {
                 <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--ap-green)' }} />
                 <span>Admin</span>
               </span>
-              <span className="text-xs font-medium text-[var(--ap-muted)]">
+              <span className="text-[13px] font-medium text-[var(--ap-muted)]">
                 Phiên làm việc: {overview.adminUser}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tight">Quản lý Dự án &amp; Cloudflare R2</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tight">Quản lý Ứng dụng &amp; Bản phát hành</h1>
           </div>
 
-          <UiButton variant="outline" size="md" icon={<LogOut />} onClick={handleLogout}>
+          <UiButton variant="outline" size="sm" icon={<LogOut />} onClick={handleLogout}>
             Đăng xuất
           </UiButton>
         </div>
 
-        {/* Summary Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div className="rounded-2xl p-5 border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-            <div className="text-xs font-medium mb-1 text-[var(--ap-muted)]">Bucket Cloudflare R2</div>
-            <div className="text-base font-bold font-mono">{overview.bucketName}</div>
-            <div className="h-1.5 rounded-full overflow-hidden mt-3 mb-2 bg-[var(--ap-border)]">
+        {/* Flat 3-Column KPI Strip */}
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--ap-border)] border-y border-[var(--ap-border)] mb-5">
+          <div className="py-3.5 md:pr-5">
+            <div className="text-xs font-medium text-[var(--ap-muted)]">Dung lượng lưu trữ</div>
+            <div className="flex items-baseline justify-between gap-2 mt-0.5">
+              <span className="text-[15px] font-bold">
+                {overview.stats.r2TotalBytes > 0 ? formatBytes(overview.stats.r2TotalBytes) : '0 B'}
+              </span>
+              <span className="text-xs tabular text-[var(--ap-muted)]">
+                / 10 GB · {overview.stats.r2ObjectCount} tệp
+              </span>
+            </div>
+            <div className="h-1 rounded-full overflow-hidden mt-2 bg-[var(--ap-border)]">
               <div
                 className="h-full rounded-full transition-all"
                 style={{
@@ -124,51 +131,49 @@ export function AdminLayout() {
                 }}
               />
             </div>
-            <div className="text-xs tabular text-[var(--ap-muted)]">
-              {overview.stats.r2TotalBytes > 0 ? formatBytes(overview.stats.r2TotalBytes) : '0 B'} / 10 GB Free •{' '}
-              {overview.stats.r2ObjectCount} object
+          </div>
+
+          <div className="py-3.5 md:px-5">
+            <div className="text-xs font-medium text-[var(--ap-muted)]">Tổng lượt tải xuống</div>
+            <div className="flex items-baseline gap-2.5 mt-0.5">
+              <span className="text-2xl font-bold tabular">
+                {overview.stats.totalDownloads.toLocaleString('vi-VN')}
+              </span>
+              <span className="text-xs font-medium" style={{ color: 'var(--ap-green)' }}>
+                Tải miễn phí trực tiếp
+              </span>
             </div>
           </div>
 
-          <div className="rounded-2xl p-5 border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-            <div className="text-xs font-medium mb-1 text-[var(--ap-muted)]">Tổng lượt tải từ R2</div>
-            <div className="text-2xl font-bold tabular">
-              {overview.stats.totalDownloads.toLocaleString('vi-VN')}
-            </div>
-            <div className="text-xs mt-1.5" style={{ color: 'var(--ap-green)' }}>
-              Phí băng thông egress: 0đ
-            </div>
-          </div>
-
-          <div className="rounded-2xl p-5 border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-            <div className="text-xs font-medium mb-1 text-[var(--ap-muted)]">Dự án &amp; Phiên bản (D1)</div>
-            <div className="text-2xl font-bold tabular">
+          <div className="py-3.5 md:pl-5">
+            <div className="text-xs font-medium text-[var(--ap-muted)]">Ứng dụng &amp; Phiên bản</div>
+            <div className="text-2xl font-bold tabular mt-0.5">
               {overview.stats.totalProjects}{' '}
-              <span className="text-sm font-medium text-[var(--ap-muted)]">dự án</span> ·{' '}
+              <span className="text-[13px] font-medium text-[var(--ap-muted)]">ứng dụng</span> ·{' '}
               {overview.stats.totalReleases}{' '}
-              <span className="text-sm font-medium text-[var(--ap-muted)]">releases</span>
+              <span className="text-[13px] font-medium text-[var(--ap-muted)]">phiên bản</span>
             </div>
-            <div className="text-xs mt-1.5 tabular text-[var(--ap-muted)]">
-              {overview.stats.liveProjects} dự án Live • {overview.stats.liveReleases} bản sẵn sàng
+            <div className="text-xs mt-0.5 tabular text-[var(--ap-muted)]">
+              {overview.stats.liveProjects} đang phát hành • {overview.stats.liveReleases} bản sẵn sàng
             </div>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <nav className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl mb-6 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+        {/* Flat Underline Navigation Tabs */}
+        <nav className="flex flex-wrap items-center gap-1 border-b border-[var(--ap-border)] mb-5">
           {TABS.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
-                `px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                `px-3.5 py-2.5 -mb-px text-sm font-semibold inline-flex items-center gap-1.5 border-b-2 transition-colors ${
                   isActive
-                    ? 'bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-xs'
-                    : 'text-[var(--ap-muted)] hover:text-[var(--ap-text)]'
+                    ? 'border-[var(--ap-blue)] text-[var(--ap-blue)]'
+                    : 'border-transparent text-[var(--ap-muted)] hover:text-[var(--ap-text)]'
                 }`
               }
             >
-              <Icon className="w-3.5 h-3.5" strokeWidth={2} />
+              <Icon className="w-4 h-4" strokeWidth={2} />
               <span>{label}</span>
             </NavLink>
           ))}

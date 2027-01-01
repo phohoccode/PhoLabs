@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type DragEvent, type FormEvent } from
 import { useOutletContext } from 'react-router-dom';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Eye,
   EyeOff,
@@ -11,6 +13,7 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
@@ -66,6 +69,8 @@ interface ProjectFormState {
   icon_url: string;
   cover_key: string;
   cover_url: string;
+  screenshot_keys: string[];
+  screenshot_urls: string[];
   accent_gradient: string;
   is_visible: boolean;
 }
@@ -86,6 +91,8 @@ const EMPTY_FORM: ProjectFormState = {
   icon_url: '',
   cover_key: '',
   cover_url: '',
+  screenshot_keys: [],
+  screenshot_urls: [],
   accent_gradient: 'linear-gradient(145deg, #0071E3, #2997FF)',
   is_visible: true,
 };
@@ -101,7 +108,7 @@ export function AdminProjectsTab() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [form, setForm] = useState<ProjectFormState>(EMPTY_FORM);
   const [mdTab, setMdTab] = useState<'edit' | 'preview'>('edit');
-  const [uploadingMedia, setUploadingMedia] = useState<'icon' | 'cover' | null>(null);
+  const [uploadingMedia, setUploadingMedia] = useState<'icon' | 'cover' | 'screenshot' | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
@@ -152,6 +159,8 @@ export function AdminProjectsTab() {
       icon_url: p.icon_url,
       cover_key: p.cover_key,
       cover_url: p.cover_url,
+      screenshot_keys: p.screenshot_keys ?? [],
+      screenshot_urls: p.screenshot_urls ?? [],
       accent_gradient: p.accent_gradient,
       is_visible: p.is_visible,
     });
@@ -170,12 +179,65 @@ export function AdminProjectsTab() {
           ? { ...prev, icon_key: uploaded.key, icon_url: uploaded.url }
           : { ...prev, cover_key: uploaded.key, cover_url: uploaded.url }
       );
-      showToast(`Đã tải ${kind === 'icon' ? 'Icon' : 'Ảnh cover'} lên R2`);
+      showToast(`Đã tải lên ${kind === 'icon' ? 'biểu tượng' : 'ảnh bìa'}`);
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Upload ảnh thất bại.');
+      showToast(err instanceof ApiError ? err.message : 'Tải ảnh thất bại.');
     } finally {
       setUploadingMedia(null);
     }
+  };
+
+  const handleScreenshotsUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const remainingSlots = Math.max(0, 12 - form.screenshot_keys.length);
+    if (remainingSlots === 0) {
+      showToast('Đã đạt giới hạn 12 ảnh giao diện cho mỗi ứng dụng.');
+      return;
+    }
+    const queue = Array.from(files).slice(0, remainingSlots);
+    setUploadingMedia('screenshot');
+    try {
+      const slug = form.slug || slugify(form.name) || 'project';
+      const uploadedKeys: string[] = [];
+      const uploadedUrls: string[] = [];
+      for (const file of queue) {
+        const res = await api.uploadMedia(file, slug, 'screenshot');
+        uploadedKeys.push(res.key);
+        uploadedUrls.push(res.url);
+      }
+      setForm((prev) => ({
+        ...prev,
+        screenshot_keys: [...prev.screenshot_keys, ...uploadedKeys],
+        screenshot_urls: [...prev.screenshot_urls, ...uploadedUrls],
+      }));
+      showToast(`Đã thêm ${uploadedKeys.length} ảnh giao diện`);
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Tải ảnh giao diện thất bại.');
+    } finally {
+      setUploadingMedia(null);
+    }
+  };
+
+  const moveScreenshot = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= form.screenshot_keys.length) return;
+    setForm((prev) => {
+      const nextKeys = [...prev.screenshot_keys];
+      const nextUrls = [...prev.screenshot_urls];
+      const [mk] = nextKeys.splice(index, 1);
+      const [mu] = nextUrls.splice(index, 1);
+      nextKeys.splice(target, 0, mk);
+      nextUrls.splice(target, 0, mu);
+      return { ...prev, screenshot_keys: nextKeys, screenshot_urls: nextUrls };
+    });
+  };
+
+  const removeScreenshot = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      screenshot_keys: prev.screenshot_keys.filter((_, i) => i !== index),
+      screenshot_urls: prev.screenshot_urls.filter((_, i) => i !== index),
+    }));
   };
 
   const handleSave = async (e: FormEvent) => {
@@ -199,6 +261,7 @@ export function AdminProjectsTab() {
         license: form.license.trim() || 'MIT',
         icon_key: form.icon_key,
         cover_key: form.cover_key,
+        screenshot_keys: form.screenshot_keys,
         accent_gradient: form.accent_gradient.trim(),
         is_visible: form.is_visible,
       };
@@ -269,7 +332,7 @@ export function AdminProjectsTab() {
       const res = await api.deleteProject(deleteTarget.id, deleteWithR2);
       showToast(
         deleteWithR2
-          ? `Đã xóa ${deleteTarget.name} & ${res.deletedR2Count} tệp R2`
+          ? `Đã xóa ${deleteTarget.name} & ${res.deletedR2Count} tệp lưu trữ`
           : `Đã xóa ${deleteTarget.name}`
       );
       setDeleteTarget(null);
@@ -283,11 +346,11 @@ export function AdminProjectsTab() {
 
   return (
     <div>
-      <div className="rounded-3xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-        <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ap-border)]">
+      <div className="rounded-xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-bg)]">
+        <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ap-border)]">
           <div>
-            <h2 className="text-sm font-bold">Danh sách Dự án ({projects.length})</h2>
-            <p className="text-xs mt-0.5 text-[var(--ap-muted)]">
+            <h2 className="text-base font-bold">Danh sách Dự án ({projects.length})</h2>
+            <p className="text-[13px] mt-0.5 text-[var(--ap-muted)]">
               Kéo thả hoặc dùng nút mũi tên để sắp xếp thứ tự hiển thị ngoài Trang chủ.
             </p>
           </div>
@@ -313,7 +376,7 @@ export function AdminProjectsTab() {
                   onDragStart={() => setDragId(p.id)}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => handleDrop(e, p.id)}
-                  className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors"
+                  className="px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors"
                   style={{
                     opacity: p.is_visible ? 1 : 0.6,
                     background: dragId === p.id ? 'var(--ap-card)' : 'transparent',
@@ -334,28 +397,28 @@ export function AdminProjectsTab() {
 
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold">{p.name}</span>
-                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--ap-card)] text-[var(--ap-muted)]">
+                        <span className="text-[15px] font-bold">{p.name}</span>
+                        <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--ap-card)] text-[var(--ap-muted)]">
                           /{p.slug}
                         </span>
                         <span
-                          className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                          className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
                           style={{ background: st.bg, color: st.color }}
                         >
                           {st.label}
                         </span>
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--ap-card)] text-[var(--ap-muted)]">
+                        <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--ap-card)] text-[var(--ap-muted)]">
                           {platformLabel(p.platform)}
                         </span>
                         {p.featured_in_hero ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]">
                             <Sparkles className="w-3 h-3" />
                             <span>Nổi bật</span>
                           </span>
                         ) : null}
                       </div>
-                      <p className="text-xs mt-1 line-clamp-1 text-[var(--ap-muted)]">{p.tagline}</p>
-                      <div className="text-[11px] mt-1 tabular text-[var(--ap-muted)]">
+                      <p className="text-[13px] mt-1 line-clamp-1 text-[var(--ap-muted)]">{p.tagline}</p>
+                      <div className="text-xs mt-1 tabular text-[var(--ap-muted)]">
                         {p.release_count ?? 0} releases • {(p.total_downloads ?? 0).toLocaleString('vi-VN')} lượt tải
                       </div>
                     </div>
@@ -418,7 +481,7 @@ export function AdminProjectsTab() {
         description="Cập nhật thông tin, biểu tượng và ảnh cover — đồng bộ trực tiếp lên Trang chủ."
         maxWidthClass="max-w-2xl"
       >
-        <form onSubmit={handleSave} className="space-y-4 text-xs">
+        <form onSubmit={handleSave} className="space-y-4 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Tên dự án *</label>
@@ -524,72 +587,146 @@ export function AdminProjectsTab() {
           </div>
 
           {/* Media Uploads */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="rounded-2xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-semibold">App Icon (R2)</span>
-                {form.icon_key ? (
-                  <button
-                    type="button"
-                    onClick={() => setForm((p) => ({ ...p, icon_key: '', icon_url: '' }))}
-                    className="text-[11px] cursor-pointer text-[var(--ap-red)]"
-                  >
-                    Gỡ ảnh
-                  </button>
-                ) : null}
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-semibold">Biểu tượng ứng dụng</span>
+                  {form.icon_key ? (
+                    <button
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, icon_key: '', icon_url: '' }))}
+                      className="text-xs cursor-pointer text-[var(--ap-red)]"
+                    >
+                      Gỡ ảnh
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-3">
+                  {form.icon_url ? (
+                    <img src={form.icon_url} alt="icon" className="app-squircle w-12 h-12 object-cover" />
+                  ) : (
+                    <div className="app-squircle w-12 h-12 flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)]">
+                      <ImagePlus className="w-5 h-5" />
+                    </div>
+                  )}
+                  <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
+                    {uploadingMedia === 'icon' ? 'Đang tải…' : 'Chọn ảnh Icon'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleMediaUpload(e.target.files?.[0], 'icon')}
+                    />
+                  </label>
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                {form.icon_url ? (
-                  <img src={form.icon_url} alt="icon" className="app-squircle w-12 h-12 object-cover" />
-                ) : (
-                  <div className="app-squircle w-12 h-12 flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)]">
-                    <ImagePlus className="w-5 h-5" />
-                  </div>
-                )}
-                <label className="px-3.5 py-1.5 rounded-full font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-                  {uploadingMedia === 'icon' ? 'Đang tải…' : 'Chọn ảnh Icon'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => handleMediaUpload(e.target.files?.[0], 'icon')}
-                  />
-                </label>
+
+              <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-semibold">Ảnh bìa 16:9 (Hero &amp; Thẻ)</span>
+                  {form.cover_key ? (
+                    <button
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, cover_key: '', cover_url: '' }))}
+                      className="text-xs cursor-pointer text-[var(--ap-red)]"
+                    >
+                      Gỡ ảnh
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-3">
+                  {form.cover_url ? (
+                    <img src={form.cover_url} alt="cover" className="w-16 h-12 rounded-xl object-cover" />
+                  ) : (
+                    <div className="w-16 h-12 rounded-xl flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)]">
+                      <ImagePlus className="w-5 h-5" />
+                    </div>
+                  )}
+                  <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
+                    {uploadingMedia === 'cover' ? 'Đang tải…' : 'Chọn ảnh bìa'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleMediaUpload(e.target.files?.[0], 'cover')}
+                    />
+                  </label>
+                </div>
               </div>
             </div>
 
-            <div className="rounded-2xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-semibold">Ảnh Cover 16:9 (R2)</span>
-                {form.cover_key ? (
-                  <button
-                    type="button"
-                    onClick={() => setForm((p) => ({ ...p, cover_key: '', cover_url: '' }))}
-                    className="text-[11px] cursor-pointer text-[var(--ap-red)]"
-                  >
-                    Gỡ ảnh
-                  </button>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-3">
-                {form.cover_url ? (
-                  <img src={form.cover_url} alt="cover" className="w-16 h-12 rounded-xl object-cover" />
-                ) : (
-                  <div className="w-16 h-12 rounded-xl flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)]">
-                    <ImagePlus className="w-5 h-5" />
-                  </div>
-                )}
-                <label className="px-3.5 py-1.5 rounded-full font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-                  {uploadingMedia === 'cover' ? 'Đang tải…' : 'Chọn ảnh Cover'}
+            {/* Multi-Screenshot Gallery Uploader */}
+            <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-semibold">Bộ sưu tập ảnh giao diện ({form.screenshot_keys.length}/12)</span>
+                  <p className="text-xs text-[var(--ap-muted)] mt-0.5">
+                    Chọn nhiều ảnh cùng lúc để hiển thị thanh trượt ngang trên trang chi tiết.
+                  </p>
+                </div>
+                <label className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
+                  {uploadingMedia === 'screenshot' ? 'Đang tải…' : '+ Thêm nhiều ảnh'}
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     className="hidden"
-                    onChange={(e) => handleMediaUpload(e.target.files?.[0], 'cover')}
+                    onChange={(e) => {
+                      handleScreenshotsUpload(e.target.files);
+                      e.target.value = '';
+                    }}
                   />
                 </label>
               </div>
+
+              {form.screenshot_urls.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {form.screenshot_urls.map((url, idx) => (
+                    <div
+                      key={`${form.screenshot_keys[idx]}-${idx}`}
+                      className="relative group rounded-xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-card-strong)]"
+                    >
+                      <img src={url} alt={`Screenshot ${idx + 1}`} className="w-full h-20 object-cover" />
+                      <div className="flex items-center justify-between px-1.5 py-1 bg-[var(--ap-card-strong)] border-t border-[var(--ap-border)]">
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            aria-label="Đẩy sang trái"
+                            onClick={() => moveScreenshot(idx, -1)}
+                            className="p-1 rounded hover:bg-[var(--ap-card)] disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowLeft className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === form.screenshot_urls.length - 1}
+                            aria-label="Đẩy sang phải"
+                            onClick={() => moveScreenshot(idx, 1)}
+                            className="p-1 rounded hover:bg-[var(--ap-card)] disabled:opacity-35 cursor-pointer"
+                          >
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Xóa ảnh"
+                          onClick={() => removeScreenshot(idx)}
+                          className="p-1 rounded text-[var(--ap-red)] hover:bg-[var(--ap-red-bg)] cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
+
+            <p className="text-xs text-[var(--ap-muted)]">
+              Để trống ảnh bìa/icon sẽ dùng ảnh minh họa tự động; tải ảnh mới lên để thay thế ngay trên Trang chủ và Trang chi tiết.
+            </p>
           </div>
 
           {/* Switches */}
@@ -662,7 +799,7 @@ export function AdminProjectsTab() {
           if (!open) setDeleteTarget(null);
         }}
         title={`Xóa dự án “${deleteTarget?.name ?? ''}”?`}
-        description="Hành động này sẽ xóa dự án cùng toàn bộ bản ghi release trong D1 và không thể hoàn tác."
+        description="Hành động này sẽ xóa dự án cùng toàn bộ danh sách phiên bản liên quan và không thể hoàn tác."
         confirmLabel={deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
         confirmDisabled={deleting}
         onConfirm={confirmDelete}
@@ -670,7 +807,7 @@ export function AdminProjectsTab() {
         <UiCheckbox
           checked={deleteWithR2}
           onChange={setDeleteWithR2}
-          label="Xóa luôn toàn bộ file release & ảnh trên Cloudflare R2"
+          label="Xóa luôn toàn bộ tệp cài đặt và hình ảnh đã tải lên"
         />
       </UiAlertDialog>
     </div>

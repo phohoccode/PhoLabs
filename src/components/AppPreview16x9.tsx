@@ -141,7 +141,7 @@ export function AppPreview16x9({
 
       {showBadge ? (
         <span
-          className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold backdrop-blur-md shadow-xs"
+          className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold backdrop-blur-md shadow-xs"
           style={{
             background: 'rgba(15, 20, 30, 0.72)',
             color: st.color === 'var(--ap-green)' ? '#4ADE80' : '#FACC15',

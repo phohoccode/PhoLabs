@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import { getSiteSettings, type ProjectRow, type ReleaseRow } from '../../worker/lib/db';
+import { getSiteSettings, parseScreenshots, type ProjectRow, type ReleaseRow } from '../../worker/lib/db';
 
 /**
- * AltStore / SideStore compatible JSON source feed generated dynamically from D1.
+ * AltStore / SideStore compatible JSON source feed generated dynamically.
  */
 export const GET: APIRoute = async ({ site, request, locals }) => {
   const origin = site?.origin || new URL(request.url).origin;
@@ -52,6 +52,10 @@ export const GET: APIRoute = async ({ site, request, locals }) => {
       });
 
       const latest = versions[0];
+      const screenshots = parseScreenshots(p.screenshots_json).map((k) => `${origin}/api/media/${k}`);
+      if (screenshots.length === 0 && p.cover_key) {
+        screenshots.push(`${origin}/api/media/${p.cover_key}`);
+      }
       return {
         name: p.name,
         bundleIdentifier: `xyz.phodev.${p.slug.replace(/[^a-z0-9]/gi, '')}`,
@@ -61,7 +65,7 @@ export const GET: APIRoute = async ({ site, request, locals }) => {
         iconURL: p.icon_key ? `${origin}/api/media/${p.icon_key}` : undefined,
         tintColor: '#0071E3',
         category: 'utilities',
-        screenshotURLs: p.cover_key ? [`${origin}/api/media/${p.cover_key}`] : [],
+        screenshotURLs: screenshots,
         version: latest?.version,
         versionDate: latest?.date,
         versionDescription: latest?.localizedDescription,

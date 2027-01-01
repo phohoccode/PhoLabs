@@ -21,7 +21,7 @@ export function UiToaster() {
       {(item) => (
         <Toast
           key={item.id}
-          className="pointer-events-auto flex items-start justify-between gap-3 rounded-2xl px-4 py-3 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-xl"
+          className="animate-toast pointer-events-auto flex items-start justify-between gap-3 rounded-2xl px-4 py-3 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-xl"
         >
           <div className="min-w-0">
             <ToastTitle className="text-xs font-bold leading-snug" />

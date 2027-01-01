@@ -1,9 +1,12 @@
 import type {
   AdminOverview,
   Project,
+  PublicUser,
   R2ExplorerPayload,
   Release,
   ReleaseWithProject,
+  ReviewDeviceType,
+  ReviewsPayload,
   SitePayload,
   SiteSettings,
 } from './types';
@@ -51,7 +54,40 @@ export const api = {
     return request<{ releases: ReleaseWithProject[] }>(`/api/releases${suffix}`);
   },
 
-  // Auth
+  // Public Google User Auth & Reviews
+  userMe: () =>
+    request<{ authenticated: boolean; configured: boolean; user?: PublicUser }>('/api/auth/user/me', {
+      cache: 'no-store',
+    }),
+  userLogout: () => request<{ ok: boolean }>('/api/auth/user/logout', { method: 'POST' }),
+  getProjectReviews: (slug: string, device?: string) => {
+    const qs = device && device !== 'all' ? `?device=${encodeURIComponent(device)}` : '';
+    return request<ReviewsPayload>(`/api/projects/${encodeURIComponent(slug)}/reviews${qs}`);
+  },
+  submitProjectReview: (
+    slug: string,
+    payload: { rating: number; device_type: ReviewDeviceType; comment: string }
+  ) =>
+    request<ReviewsPayload>(`/api/projects/${encodeURIComponent(slug)}/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteMyReview: (slug: string) =>
+    request<ReviewsPayload>(`/api/projects/${encodeURIComponent(slug)}/reviews/me`, {
+      method: 'DELETE',
+    }),
+  voteReview: (reviewId: number, helpful: boolean) =>
+    request<{ reviewId: number; helpful_count: number; user_vote: 'yes' | 'no' | null }>(
+      `/api/reviews/${reviewId}/vote`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ helpful }),
+      }
+    ),
+
+  // Admin Auth
   me: () => request<{ authenticated: boolean; username?: string; expiresAt?: number }>('/api/auth/me'),
   login: (username: string, password: string) =>
     request<{ authenticated: boolean; username: string }>('/api/auth/login', {
@@ -149,7 +185,7 @@ export const api = {
   deleteRelease: (id: number) =>
     request<{ ok: boolean }>(`/api/admin/releases/${id}`, { method: 'DELETE' }),
 
-  // Admin R2 explorer
+  // Admin file explorer
   getR2Explorer: () => request<R2ExplorerPayload>('/api/admin/r2/orphans'),
   deleteR2Objects: (keys: string[]) =>
     request<{ ok: boolean; deleted: number }>('/api/admin/r2/object', {

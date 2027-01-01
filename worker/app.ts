@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { publicRoutes } from './routes/public';
 import { authRoutes } from './routes/auth';
+import { userAuthRoutes } from './routes/userAuth';
+import { reviewRoutes } from './routes/reviews';
 import { adminRoutes } from './routes/admin';
 import { ciRoutes } from './routes/ci';
 import { logError } from './lib/logger';
@@ -26,7 +28,9 @@ apiApp.use('/api/*', async (c, next) => {
 });
 
 apiApp.route('/api', publicRoutes);
+apiApp.route('/api', reviewRoutes);
 apiApp.route('/api/auth', authRoutes);
+apiApp.route('/api/auth', userAuthRoutes);
 apiApp.route('/api/admin', adminRoutes);
 apiApp.route('/api/ci', ciRoutes);
 

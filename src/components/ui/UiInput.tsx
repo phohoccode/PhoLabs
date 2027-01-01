@@ -14,9 +14,9 @@ export interface UiInputProps
 }
 
 const heights = {
-  sm: 'h-8 text-xs',
-  md: 'h-10 text-sm sm:text-xs',
-  lg: 'h-11 text-sm',
+  sm: 'h-9 text-[13px]',
+  md: 'h-10 text-sm',
+  lg: 'h-11 text-[15px]',
 };
 
 export function UiInput({

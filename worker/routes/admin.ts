@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { requireAdmin } from '../lib/auth';
 import {
   getSiteSettings,
+  parseScreenshots,
   type ProjectRow,
   type ReleaseRow,
   type ReleaseWithProjectRow,
@@ -48,15 +49,25 @@ async function listAllR2Objects(bucket: R2Bucket): Promise<R2Object[]> {
 
 async function deleteR2IfUnreferenced(env: Env, key: string): Promise<void> {
   if (!key || !isSafeR2Key(key)) return;
-  const ref = await env.DB.prepare(
-    `SELECT
-      (SELECT COUNT(*) FROM projects WHERE icon_key = ? OR cover_key = ?) +
-      (SELECT COUNT(*) FROM releases WHERE r2_key = ?) AS refs`
-  )
-    .bind(key, key, key)
-    .first<{ refs: number }>();
+  const [ref, screenshotRows] = await Promise.all([
+    env.DB.prepare(
+      `SELECT
+        (SELECT COUNT(*) FROM projects WHERE icon_key = ? OR cover_key = ?) +
+        (SELECT COUNT(*) FROM releases WHERE r2_key = ?) AS refs`
+    )
+      .bind(key, key, key)
+      .first<{ refs: number }>(),
+    env.DB.prepare(`SELECT screenshots_json FROM projects WHERE screenshots_json LIKE ?`)
+      .bind(`%${key}%`)
+      .all<{ screenshots_json: string }>()
+      .catch(() => ({ results: [] as { screenshots_json: string }[] })),
+  ]);
 
-  if ((ref?.refs ?? 0) === 0) {
+  const referencedInScreenshots = screenshotRows.results.some((row) =>
+    parseScreenshots(row.screenshots_json).includes(key)
+  );
+
+  if ((ref?.refs ?? 0) === 0 && !referencedInScreenshots) {
     await env.RELEASES_BUCKET.delete(key);
   }
 }
@@ -140,8 +151,11 @@ adminRoutes.post('/projects', async (c) => {
   }
   const d = parsed.data;
 
-  if (d.icon_key && !isSafeR2Key(d.icon_key)) return c.json({ error: 'icon_key không hợp lệ' }, 400);
-  if (d.cover_key && !isSafeR2Key(d.cover_key)) return c.json({ error: 'cover_key không hợp lệ' }, 400);
+  if (d.icon_key && !isSafeR2Key(d.icon_key)) return c.json({ error: 'Đường dẫn biểu tượng không hợp lệ' }, 400);
+  if (d.cover_key && !isSafeR2Key(d.cover_key)) return c.json({ error: 'Đường dẫn ảnh bìa không hợp lệ' }, 400);
+  for (const sKey of d.screenshot_keys) {
+    if (!isSafeR2Key(sKey)) return c.json({ error: 'Đường dẫn ảnh giao diện không hợp lệ' }, 400);
+  }
 
   let sortOrder = d.sort_order;
   if (sortOrder === undefined) {
@@ -153,9 +167,9 @@ adminRoutes.post('/projects', async (c) => {
     const inserted = await c.env.DB.prepare(
       `INSERT INTO projects (
         slug, name, tagline, description_md, platform, tags_json, status, layout,
-        featured_in_hero, repo_url, license, icon_key, cover_key, accent_gradient,
+        featured_in_hero, repo_url, license, icon_key, cover_key, screenshots_json, accent_gradient,
         sort_order, is_visible, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
       RETURNING *`
     )
       .bind(
@@ -172,6 +186,7 @@ adminRoutes.post('/projects', async (c) => {
         d.license,
         d.icon_key,
         d.cover_key,
+        JSON.stringify(d.screenshot_keys),
         d.accent_gradient,
         sortOrder,
         d.is_visible ? 1 : 0
@@ -210,11 +225,18 @@ adminRoutes.patch('/projects/:id', async (c) => {
   }
   const d = parsed.data;
 
-  if (d.icon_key && !isSafeR2Key(d.icon_key)) return c.json({ error: 'icon_key không hợp lệ' }, 400);
-  if (d.cover_key && !isSafeR2Key(d.cover_key)) return c.json({ error: 'cover_key không hợp lệ' }, 400);
+  if (d.icon_key && !isSafeR2Key(d.icon_key)) return c.json({ error: 'Đường dẫn biểu tượng không hợp lệ' }, 400);
+  if (d.cover_key && !isSafeR2Key(d.cover_key)) return c.json({ error: 'Đường dẫn ảnh bìa không hợp lệ' }, 400);
+  if (d.screenshot_keys) {
+    for (const sKey of d.screenshot_keys) {
+      if (!isSafeR2Key(sKey)) return c.json({ error: 'Đường dẫn ảnh giao diện không hợp lệ' }, 400);
+    }
+  }
 
   const nextIcon = d.icon_key !== undefined ? d.icon_key : existing.icon_key;
   const nextCover = d.cover_key !== undefined ? d.cover_key : existing.cover_key;
+  const prevScreenshots = parseScreenshots(existing.screenshots_json);
+  const nextScreenshots = d.screenshot_keys !== undefined ? d.screenshot_keys : prevScreenshots;
 
   try {
     const updated = await c.env.DB.prepare(
@@ -232,6 +254,7 @@ adminRoutes.patch('/projects/:id', async (c) => {
         license = ?,
         icon_key = ?,
         cover_key = ?,
+        screenshots_json = ?,
         accent_gradient = ?,
         sort_order = ?,
         is_visible = ?,
@@ -253,6 +276,7 @@ adminRoutes.patch('/projects/:id', async (c) => {
         d.license ?? existing.license,
         nextIcon,
         nextCover,
+        JSON.stringify(nextScreenshots),
         d.accent_gradient ?? existing.accent_gradient,
         d.sort_order ?? existing.sort_order,
         d.is_visible !== undefined ? (d.is_visible ? 1 : 0) : existing.is_visible,
@@ -262,10 +286,14 @@ adminRoutes.patch('/projects/:id', async (c) => {
 
     if (!updated) return c.json({ error: 'Không thể cập nhật dự án.' }, 500);
 
-    // Clean up replaced media keys in R2 asynchronously
+    // Clean up replaced media keys asynchronously
     const keysToCheck: string[] = [];
     if (existing.icon_key && existing.icon_key !== nextIcon) keysToCheck.push(existing.icon_key);
     if (existing.cover_key && existing.cover_key !== nextCover) keysToCheck.push(existing.cover_key);
+    const nextScreenshotSet = new Set(nextScreenshots);
+    for (const oldKey of prevScreenshots) {
+      if (!nextScreenshotSet.has(oldKey)) keysToCheck.push(oldKey);
+    }
     if (keysToCheck.length > 0) {
       c.executionCtx.waitUntil(
         Promise.all(keysToCheck.map((k) => deleteR2IfUnreferenced(c.env, k))).catch((err) =>
@@ -307,6 +335,9 @@ adminRoutes.delete('/projects/:id', async (c) => {
     const candidateKeys = new Set<string>(relKeys);
     if (existing.icon_key) candidateKeys.add(existing.icon_key);
     if (existing.cover_key) candidateKeys.add(existing.cover_key);
+    for (const sk of parseScreenshots(existing.screenshots_json)) {
+      candidateKeys.add(sk);
+    }
 
     for (const key of candidateKeys) {
       if (isSafeR2Key(key)) {
@@ -716,7 +747,11 @@ adminRoutes.delete('/releases/:id', async (c) => {
 adminRoutes.get('/r2/orphans', async (c) => {
   const [objects, projectKeysRes, releaseKeysRes] = await Promise.all([
     listAllR2Objects(c.env.RELEASES_BUCKET),
-    c.env.DB.prepare('SELECT icon_key, cover_key FROM projects').all<{ icon_key: string; cover_key: string }>(),
+    c.env.DB.prepare('SELECT icon_key, cover_key, screenshots_json FROM projects').all<{
+      icon_key: string;
+      cover_key: string;
+      screenshots_json?: string;
+    }>(),
     c.env.DB.prepare('SELECT r2_key FROM releases WHERE r2_key != ""').all<{ r2_key: string }>(),
   ]);
 
@@ -724,6 +759,9 @@ adminRoutes.get('/r2/orphans', async (c) => {
   for (const p of projectKeysRes.results) {
     if (p.icon_key) referenced.add(p.icon_key);
     if (p.cover_key) referenced.add(p.cover_key);
+    for (const sk of parseScreenshots(p.screenshots_json)) {
+      referenced.add(sk);
+    }
   }
   for (const r of releaseKeysRes.results) {
     if (r.r2_key) referenced.add(r.r2_key);

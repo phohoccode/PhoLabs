@@ -50,11 +50,11 @@ export function UiSelect({
     >
       <div className={`flex flex-col gap-1.5 ${className}`}>
         {label ? (
-          <SelectLabel className="text-xs font-medium text-[var(--ap-muted)]">
+          <SelectLabel className="text-[13px] font-medium text-[var(--ap-muted)]">
             {label}
           </SelectLabel>
         ) : null}
-        <SelectTrigger className="h-10 w-full px-3 rounded-xl flex items-center justify-between gap-2 text-xs font-medium cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] hover:border-[var(--ap-border-strong)] focus-visible:outline-2 focus-visible:outline-[#0071E3] disabled:opacity-50">
+        <SelectTrigger className="h-10 w-full px-3 rounded-xl flex items-center justify-between gap-2 text-sm font-medium cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] hover:border-[var(--ap-border-strong)] focus-visible:outline-2 focus-visible:outline-[#0071E3] disabled:opacity-50">
           <SelectValue placeholder={placeholder} className="truncate" />
           <ChevronDown className="w-4 h-4 shrink-0 text-[var(--ap-muted)]" />
         </SelectTrigger>
@@ -62,7 +62,7 @@ export function UiSelect({
 
       <SelectContent
         sideOffset={6}
-        className="z-50 min-w-[var(--ui-trigger-width,180px)] rounded-2xl p-1.5 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-xl outline-none"
+        className="animate-popover z-50 min-w-[var(--ui-trigger-width,180px)] rounded-2xl p-1.5 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-xl outline-none"
       >
         <SelectList className="max-h-64 overflow-y-auto space-y-0.5 outline-none">
           {options.map((opt) => (
@@ -71,7 +71,7 @@ export function UiSelect({
               value={opt.value}
               label={opt.label}
               disabled={opt.disabled}
-              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium cursor-pointer select-none outline-none data-[highlighted]:bg-[var(--ap-card)] data-[selected]:font-semibold data-[disabled]:opacity-40"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-medium cursor-pointer select-none outline-none data-[highlighted]:bg-[var(--ap-card)] data-[selected]:font-semibold data-[disabled]:opacity-40"
             >
               <span className="truncate">{opt.label}</span>
               <SelectItemIndicator className="text-[var(--ap-blue)] shrink-0">

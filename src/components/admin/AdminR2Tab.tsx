@@ -23,7 +23,7 @@ export function AdminR2Tab() {
       const res = await api.getR2Explorer();
       setData(res);
     } catch {
-      showToast('Không thể quét bucket Cloudflare R2.');
+      showToast('Không thể quét danh sách tệp lưu trữ.');
     } finally {
       setLoading(false);
     }
@@ -38,11 +38,11 @@ export function AdminR2Tab() {
     setCleaning(true);
     try {
       const res = await api.deleteR2Objects(confirmKeys);
-      showToast(`Đã dọn ${res.deleted} object trên R2`);
+      showToast(`Đã dọn ${res.deleted} tệp lưu trữ`);
       setConfirmKeys(null);
       await Promise.all([loadExplorer(), refreshOverview()]);
     } catch {
-      showToast('Xóa object R2 thất bại.');
+      showToast('Xóa tệp lưu trữ thất bại.');
     } finally {
       setCleaning(false);
     }
@@ -53,11 +53,11 @@ export function AdminR2Tab() {
   return (
     <div className="space-y-6">
       {data && data.folders.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {data.folders.map((folder) => (
             <div
               key={folder.prefix}
-              className="rounded-2xl p-4 border border-[var(--ap-border)] bg-[var(--ap-card-strong)]"
+              className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-bg-alt)]"
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold">
@@ -80,14 +80,14 @@ export function AdminR2Tab() {
         </div>
       ) : null}
 
-      <div className="rounded-3xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-        <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ap-border)]">
+      <div className="rounded-xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-bg)]">
+        <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ap-border)]">
           <div>
-            <h2 className="text-sm font-bold">
-              R2 Explorer ({data?.totalObjects ?? 0} objects • {formatBytes(data?.totalBytes ?? 0)})
+            <h2 className="text-base font-bold">
+              Quản lý tệp lưu trữ ({data?.totalObjects ?? 0} tệp • {formatBytes(data?.totalBytes ?? 0)})
             </h2>
-            <p className="text-xs mt-0.5 text-[var(--ap-muted)]">
-              Quét đối chiếu trực tiếp toàn bộ object trong bucket với D1.
+            <p className="text-[13px] mt-0.5 text-[var(--ap-muted)]">
+              Quét đối chiếu trực tiếp toàn bộ tệp lưu trữ để phát hiện tệp không còn sử dụng.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -110,17 +110,17 @@ export function AdminR2Tab() {
 
         <div className="overflow-x-auto">
           {loading ? (
-            <div className="p-8 text-center text-xs text-[var(--ap-muted)]">Đang quét R2…</div>
+            <div className="p-8 text-center text-sm text-[var(--ap-muted)]">Đang quét danh sách tệp…</div>
           ) : !data || data.objects.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[var(--ap-muted)]">Bucket R2 hiện đang trống.</div>
+            <div className="p-8 text-center text-sm text-[var(--ap-muted)]">Kho lưu trữ hiện đang trống.</div>
           ) : (
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-[13px]">
               <thead>
                 <tr className="bg-[var(--ap-card)] text-[var(--ap-muted)] border-b border-[var(--ap-border)]">
-                  <th className="py-3 px-5 font-semibold">Object Key</th>
+                  <th className="py-3 px-5 font-semibold">Đường dẫn tệp</th>
                   <th className="py-3 px-4 font-semibold">Dung lượng</th>
                   <th className="py-3 px-4 font-semibold">Ngày tải lên</th>
-                  <th className="py-3 px-4 font-semibold">Liên kết D1</th>
+                  <th className="py-3 px-4 font-semibold">Trạng thái sử dụng</th>
                   <th className="py-3 px-5 font-semibold text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -171,8 +171,8 @@ export function AdminR2Tab() {
         onOpenChange={(open) => {
           if (!open) setConfirmKeys(null);
         }}
-        title={`Xóa ${confirmKeys?.length ?? 0} object trên R2?`}
-        description="Các tệp đã chọn sẽ bị xóa vĩnh viễn khỏi Cloudflare R2 và không thể khôi phục."
+        title={`Xóa ${confirmKeys?.length ?? 0} tệp lưu trữ?`}
+        description="Các tệp đã chọn sẽ bị xóa vĩnh viễn khỏi hệ thống và không thể khôi phục."
         confirmLabel={cleaning ? 'Đang xóa…' : 'Xác nhận xóa'}
         confirmDisabled={cleaning}
         onConfirm={executeDelete}

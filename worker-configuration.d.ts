@@ -10,6 +10,8 @@ interface __BaseEnv_Env {
 	ADMIN_PASSWORD_HASH: string;
 	SESSION_SECRET: string;
 	CI_TOKEN: string;
+	GOOGLE_CLIENT_ID?: string;
+	GOOGLE_CLIENT_SECRET?: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

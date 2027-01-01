@@ -18,9 +18,9 @@ export interface UiButtonProps
 }
 
 const sizeClasses: Record<UiButtonSize, string> = {
-  sm: 'h-8 px-3.5 text-xs gap-1.5 [&_svg]:size-3.5',
-  md: 'h-9 px-4 text-xs gap-1.5 [&_svg]:size-4',
-  lg: 'h-11 px-5 text-sm gap-2 [&_svg]:size-4',
+  sm: 'h-8.5 px-3.5 text-[13px] gap-1.5 [&_svg]:size-3.5',
+  md: 'h-10 px-4 text-sm gap-2 [&_svg]:size-4',
+  lg: 'h-11 px-5 text-[15px] gap-2 [&_svg]:size-4',
 };
 
 const variantClasses: Record<UiButtonVariant, string> = {
@@ -48,7 +48,7 @@ export function UiButton({
   children,
   ...rest
 }: UiButtonProps) {
-  const classes = `inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap cursor-pointer select-none transition-all duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] [&_svg]:shrink-0 ${sizeClasses[size]} ${variantClasses[variant]} ${className}`;
+  const classes = `font-display inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap cursor-pointer select-none transition-all duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0071E3] [&_svg]:shrink-0 ${sizeClasses[size]} ${variantClasses[variant]} ${className}`;
 
   const content = (
     <>

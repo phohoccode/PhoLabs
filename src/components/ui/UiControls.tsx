@@ -23,7 +23,7 @@ export function UiSwitch({ checked, onChange, label, disabled }: UiSwitchProps) 
       >
         <SwitchThumb className="block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150 translate-x-0 data-[checked]:translate-x-4" />
       </Switch>
-      <label htmlFor={id} className="text-xs font-medium cursor-pointer select-none text-[var(--ap-text)]">
+      <label htmlFor={id} className="text-sm font-medium cursor-pointer select-none text-[var(--ap-text)]">
         {label}
       </label>
     </div>
@@ -52,7 +52,7 @@ export function UiCheckbox({ checked, onChange, label, disabled }: UiCheckboxPro
           <Check className="w-3 h-3" strokeWidth={3} />
         </CheckboxIndicator>
       </Checkbox>
-      <label htmlFor={id} className="text-xs leading-relaxed cursor-pointer select-none text-[var(--ap-text)]">
+      <label htmlFor={id} className="text-sm leading-relaxed cursor-pointer select-none text-[var(--ap-text)]">
         {label}
       </label>
     </div>

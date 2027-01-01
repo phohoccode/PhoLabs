@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  getProjectRatingStatsMap,
   getSiteSettings,
   type ProjectRow,
   type ReleaseRow,
@@ -12,7 +13,7 @@ import { logError } from '../lib/logger';
 export const publicRoutes = new Hono<{ Bindings: Env }>();
 
 publicRoutes.get('/site', async (c) => {
-  const [settings, projectsRes, latestReleasesRes, metricsRes] = await Promise.all([
+  const [settings, projectsRes, latestReleasesRes, metricsRes, ratingsMap] = await Promise.all([
     getSiteSettings(c.env.DB),
     c.env.DB.prepare(
       `SELECT * FROM projects
@@ -38,6 +39,7 @@ publicRoutes.get('/site', async (c) => {
       total_downloads: number;
       live_releases: number;
     }>(),
+    getProjectRatingStatsMap(c.env.DB),
   ]);
 
   const latestByProject = new Map<number, ReleaseRow>();
@@ -47,10 +49,15 @@ publicRoutes.get('/site', async (c) => {
     }
   }
 
-  const projects = projectsRes.results.map((row) => ({
-    ...serializeProject(row),
-    latest_release: latestByProject.get(row.id) ?? null,
-  }));
+  const projects = projectsRes.results.map((row) => {
+    const stat = ratingsMap.get(row.id);
+    return {
+      ...serializeProject(row),
+      latest_release: latestByProject.get(row.id) ?? null,
+      avg_rating: stat?.avg_rating ?? 0,
+      review_count: stat?.review_count ?? 0,
+    };
+  });
 
   const heroProjects = projects.filter((p) => p.featured_in_hero).slice(0, 3);
 
@@ -176,7 +183,7 @@ publicRoutes.get('/download/:releaseId', async (c) => {
   if (!object) {
     return c.json(
       {
-        error: `Tệp artifact "${release.r2_key}" chưa có trong Cloudflare R2. Hãy upload tệp thực tế tại /admin/releases.`,
+        error: `Tệp cài đặt "${release.file_name || release.r2_key}" hiện chưa được tải lên hệ thống.`,
       },
       404
     );

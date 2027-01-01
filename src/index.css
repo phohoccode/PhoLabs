@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *, .ap-dark, .ap-dark *));
 
+@theme {
+  --font-display: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
 :root {
   color-scheme: light;
   --ap-bg: #ffffff;
@@ -8,22 +13,24 @@
   --ap-surface: #ffffff;
   --ap-card: #f6f8fa;
   --ap-card-strong: #ffffff;
-  --ap-text: #14151a;
-  --ap-muted: #5f6368;
+  --ap-text: #0b0f17;
+  --ap-muted: #58606e;
   --ap-border: rgba(15, 23, 42, 0.08);
   --ap-border-strong: rgba(15, 23, 42, 0.16);
-  --ap-nav: rgba(255, 255, 255, 0.86);
+  --ap-nav: rgba(255, 255, 255, 0.88);
   --ap-blue: #0071e3;
   --ap-blue-hover: #0066cc;
   --ap-blue-soft: rgba(0, 113, 227, 0.1);
-  --ap-green: #137333;
-  --ap-green-bg: rgba(19, 115, 51, 0.11);
+  --ap-green: #01875f;
+  --ap-green-hover: #01704e;
+  --ap-green-bg: rgba(1, 135, 95, 0.11);
   --ap-amber: #b06000;
   --ap-amber-bg: rgba(176, 96, 0, 0.11);
   --ap-red: #d93025;
   --ap-red-bg: rgba(217, 48, 37, 0.11);
   --ap-shadow: 0 12px 30px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --ap-shadow-lg: 0 24px 48px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.05);
+  --ap-shadow-lg: 0 24px 48px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark,
@@ -38,12 +45,13 @@
   --ap-muted: #9aa0ad;
   --ap-border: rgba(255, 255, 255, 0.09);
   --ap-border-strong: rgba(255, 255, 255, 0.18);
-  --ap-nav: rgba(12, 14, 19, 0.86);
+  --ap-nav: rgba(12, 14, 19, 0.88);
   --ap-blue: #2997ff;
   --ap-blue-hover: #47a6ff;
   --ap-blue-soft: rgba(41, 151, 255, 0.15);
-  --ap-green: #32d74b;
-  --ap-green-bg: rgba(50, 215, 75, 0.15);
+  --ap-green: #22c55e;
+  --ap-green-hover: #16a34a;
+  --ap-green-bg: rgba(34, 197, 94, 0.16);
   --ap-amber: #ffd60a;
   --ap-amber-bg: rgba(255, 214, 10, 0.15);
   --ap-red: #ff453a;
@@ -54,15 +62,32 @@
 
 html {
   scroll-behavior: smooth;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-sans);
   background-color: var(--ap-bg);
   color: var(--ap-text);
 }
 
 body {
+  font-family: var(--font-sans);
   background-color: var(--ap-bg);
   color: var(--ap-text);
   overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+button,
+nav a,
+aside a,
+.tabular {
+  font-family: var(--font-display);
 }
 
 .tabular {
@@ -70,7 +95,7 @@ body {
 }
 
 .tight {
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
 .glass-bar {
@@ -89,16 +114,33 @@ body {
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
-/* CH Play Poster Card */
-.play-card {
-  background: var(--ap-card-strong);
+/* Flat Media Frame (1px hairline border, no heavy elevation) */
+.flat-media-frame {
   border: 1px solid var(--ap-border);
-  border-radius: 20px;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.22s ease;
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.28s var(--ease-out-expo);
 }
 
-.play-card:hover {
-  transform: translateY(-2px);
+.group:hover .flat-media-frame,
+.flat-media-frame:hover {
+  border-color: var(--ap-border-strong);
+}
+
+/* Flat App Card (crisp 1px border, compact & subtle hover lift) */
+.flat-app-card {
+  background: var(--ap-card-strong);
+  border: 1px solid var(--ap-border);
+  border-radius: 16px;
+  overflow: hidden;
+  transition:
+    transform 0.28s var(--ease-out-expo),
+    border-color 0.2s ease,
+    box-shadow 0.28s var(--ease-out-expo);
+}
+
+.flat-app-card:hover {
+  transform: translateY(-3px);
   border-color: var(--ap-border-strong);
   box-shadow: var(--ap-shadow);
 }
@@ -111,27 +153,180 @@ body {
   scrollbar-width: none;
 }
 
+/* =========================================================================
+   SITE-WIDE ANIMATION SYSTEM (Route Transitions, Entrance, Open/Close)
+   ========================================================================= */
+
+@keyframes phoFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes phoFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes phoSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes phoDialogIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes phoPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes phoToastIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes phoAccordionOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes phoStarPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Astro ClientRouter View Transitions */
+::view-transition-old(root) {
+  animation: phoFadeOut 170ms ease-out both;
+}
+
+::view-transition-new(root) {
+  animation: phoFadeIn 240ms var(--ease-out-expo) both;
+}
+
+.animate-page-in {
+  animation: phoSlideUp 380ms var(--ease-out-expo) both;
+}
+
+.animate-fade-in {
+  animation: phoFadeIn 260ms var(--ease-out-expo) both;
+}
+
+.animate-banner-swap {
+  animation: phoFadeIn 320ms var(--ease-out-expo) both;
+}
+
+.animate-dialog-backdrop {
+  animation: phoFadeIn 180ms ease-out both;
+}
+
+.animate-dialog-content {
+  animation: phoDialogIn 240ms var(--ease-out-expo) both;
+}
+
+.animate-popover {
+  animation: phoPopoverIn 180ms var(--ease-out-expo) both;
+}
+
+.animate-toast {
+  animation: phoToastIn 260ms var(--ease-out-expo) both;
+}
+
+.animate-accordion-panel {
+  animation: phoAccordionOpen 220ms var(--ease-out-expo) both;
+}
+
+.animate-star-pop {
+  animation: phoStarPop 280ms var(--ease-out-expo);
+}
+
+/* Staggered card / row entrance */
+.animate-stagger {
+  animation: phoSlideUp 420ms var(--ease-out-expo) both;
+  animation-delay: calc(var(--stagger-i, 0) * 45ms);
+}
+
+/* Respect accessibility reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Clean Markdown prose */
 .ap-prose {
   color: var(--ap-text);
-  line-height: 1.7;
-  font-size: 0.94rem;
+  line-height: 1.75;
+  font-size: 1rem;
 }
 .ap-prose h1,
 .ap-prose h2,
 .ap-prose h3,
 .ap-prose h4 {
+  font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.025em;
-  margin-top: 1.35em;
-  margin-bottom: 0.45em;
+  letter-spacing: -0.02em;
+  margin-top: 1.4em;
+  margin-bottom: 0.5em;
   color: var(--ap-text);
 }
 .ap-prose h2 {
-  font-size: 1.25rem;
+  font-size: 1.375rem;
 }
 .ap-prose h3 {
-  font-size: 1.04rem;
+  font-size: 1.125rem;
 }
 .ap-prose p {
   margin-bottom: 0.85em;

@@ -111,7 +111,7 @@ export function AdminReleasesTab() {
     try {
       if (!selectedFile) {
         if (status === 'live') {
-          showToast('Bản Live cần chọn tệp artifact, hoặc chuyển sang Nháp/Plan.');
+          showToast('Bản Live cần chọn tệp cài đặt, hoặc chuyển sang Nháp/Sắp ra mắt.');
           setUploading(false);
           return;
         }
@@ -125,7 +125,7 @@ export function AdminReleasesTab() {
         });
         showToast(`Đã tạo bản ${status} v${version}`);
       } else if (selectedFile.size < MULTIPART_THRESHOLD_BYTES) {
-        setUploadProgress('Đang tải tệp lên Cloudflare R2…');
+        setUploadProgress('Đang tải tệp lên kho lưu trữ…');
         const fd = new FormData();
         fd.append('project_id', String(numericProjectId));
         fd.append('version', version.trim());
@@ -136,7 +136,7 @@ export function AdminReleasesTab() {
         if (computedSha) fd.append('sha256', computedSha);
         fd.append('file', selectedFile);
         await api.uploadReleaseDirect(fd);
-        showToast(`Đã upload v${version} lên R2!`);
+        showToast(`Đã tải lên v${version} thành công!`);
       } else {
         const started = await api.startMultipartRelease({
           project_id: numericProjectId,
@@ -150,7 +150,7 @@ export function AdminReleasesTab() {
             const start = (partNumber - 1) * MULTIPART_CHUNK_BYTES;
             const end = Math.min(selectedFile.size, start + MULTIPART_CHUNK_BYTES);
             const chunk = selectedFile.slice(start, end);
-            setUploadProgress(`Đang tải phần ${partNumber}/${totalParts} lên R2…`);
+            setUploadProgress(`Đang tải phần ${partNumber}/${totalParts} lên kho lưu trữ…`);
             const partRes = await api.uploadMultipartPart(started.key, started.uploadId, partNumber, chunk);
             uploadedParts.push(partRes);
           }
@@ -215,13 +215,13 @@ export function AdminReleasesTab() {
   };
 
   const deleteRel = async (r: ReleaseWithProject) => {
-    if (!window.confirm(`Xóa ${r.project_name} v${r.version} (kèm tệp trên R2 nếu có)?`)) return;
+    if (!window.confirm(`Xóa ${r.project_name} v${r.version} (kèm tệp cài đặt nếu có)?`)) return;
     try {
       await api.deleteRelease(r.id);
-      showToast(`Đã xóa v${r.version} khỏi D1 & R2`);
+      showToast(`Đã xóa v${r.version} khỏi hệ thống`);
       await Promise.all([loadData(), refreshOverview()]);
     } catch {
-      showToast('Xóa release thất bại.');
+      showToast('Xóa phiên bản thất bại.');
     }
   };
 
@@ -267,12 +267,12 @@ export function AdminReleasesTab() {
 
   return (
     <div>
-      <div className="rounded-3xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-card-strong)]">
-        <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ap-border)]">
+      <div className="rounded-xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-bg)]">
+        <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ap-border)]">
           <div>
-            <h2 className="text-sm font-bold">Bản phát hành &amp; Artifact R2 ({releases.length})</h2>
-            <p className="text-xs mt-0.5 text-[var(--ap-muted)]">
-              Tự động tính SHA-256 trên trình duyệt trước khi upload lên Cloudflare R2.
+            <h2 className="text-base font-bold">Bản phát hành &amp; Tệp cài đặt ({releases.length})</h2>
+            <p className="text-[13px] mt-0.5 text-[var(--ap-muted)]">
+              Tự động tính mã kiểm tra SHA-256 trên trình duyệt trước khi tải tệp lên.
             </p>
           </div>
           <UiButton variant="primary" size="md" icon={<Plus />} onClick={() => setUploadOpen(true)}>
@@ -286,12 +286,12 @@ export function AdminReleasesTab() {
           ) : releases.length === 0 ? (
             <div className="p-8 text-center text-xs text-[var(--ap-muted)]">Chưa có bản phát hành nào.</div>
           ) : (
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-[13px]">
               <thead>
                 <tr className="bg-[var(--ap-card)] text-[var(--ap-muted)] border-b border-[var(--ap-border)]">
                   <th className="py-3 px-5 font-semibold">Dự án</th>
                   <th className="py-3 px-4 font-semibold">Phiên bản</th>
-                  <th className="py-3 px-4 font-semibold">R2 Object Key</th>
+                  <th className="py-3 px-4 font-semibold">Đường dẫn tệp</th>
                   <th className="py-3 px-4 font-semibold">Dung lượng / Tải</th>
                   <th className="py-3 px-4 font-semibold">Trạng thái</th>
                   <th className="py-3 px-5 font-semibold text-right">Thao tác</th>
@@ -407,11 +407,11 @@ export function AdminReleasesTab() {
         onOpenChange={(open) => {
           if (!uploading) setUploadOpen(open);
         }}
-        title="Upload bản phát hành lên Cloudflare R2"
+        title="Tải lên bản phát hành mới"
         description="Hỗ trợ kéo thả tệp và tự động tính SHA-256 trên trình duyệt."
         maxWidthClass="max-w-lg"
       >
-        <form onSubmit={handleUploadSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleUploadSubmit} className="space-y-4 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <UiSelect
               label="Dự án"
@@ -525,7 +525,7 @@ export function AdminReleasesTab() {
         description="Cập nhật số phiên bản, trạng thái và ghi chú phát hành."
         maxWidthClass="max-w-md"
       >
-        <form onSubmit={saveEditModal} className="space-y-4 text-xs">
+        <form onSubmit={saveEditModal} className="space-y-4 text-sm">
           <div>
             <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Phiên bản</label>
             <UiInput

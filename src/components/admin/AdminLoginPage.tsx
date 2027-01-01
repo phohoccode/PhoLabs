@@ -10,7 +10,7 @@ import { useToast } from '@/context/ToastContext';
 export function AdminLoginPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [siteName, setSiteName] = useState('ipa.phodev.xyz');
+  const [siteName, setSiteName] = useState('PhoLabs');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -74,13 +74,13 @@ export function AdminLoginPage() {
               >
                 <Lock className="w-6 h-6" strokeWidth={2.2} />
               </div>
-              <h1 className="text-xl font-bold tight">Đăng nhập quản trị</h1>
-              <p className="text-xs mt-1.5 text-[var(--ap-muted)]">
-                Xác thực qua Workers Secrets (<code className="font-mono">HttpOnly</code> HMAC-SHA256)
+              <h1 className="text-2xl font-bold tight">Đăng nhập quản trị</h1>
+              <p className="text-[13px] mt-1.5 text-[var(--ap-muted)]">
+                Đăng nhập để quản lý ứng dụng, hình ảnh và các bản phát hành của {siteName}.
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            <form onSubmit={handleSubmit} className="space-y-4 text-sm">
               <div>
                 <label htmlFor="loginUser" className="block font-medium mb-1.5 text-[var(--ap-muted)]">
                   Tên đăng nhập

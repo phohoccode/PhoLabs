@@ -36,9 +36,9 @@ export function UiDialog({
 }: UiDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogBackdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
+      <DialogBackdrop className="animate-dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px]" />
       <DialogContent
-        className={`fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-[min(94vw,100%)] ${maxWidthClass} max-h-[88vh] overflow-y-auto rounded-[24px] p-6 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-2xl outline-none`}
+        className={`animate-dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-[min(94vw,100%)] ${maxWidthClass} max-h-[88vh] overflow-y-auto rounded-[22px] p-6 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-2xl outline-none`}
       >
         <div className="flex items-start justify-between gap-3 mb-1">
           <DialogTitle className="text-base font-bold tight">{title}</DialogTitle>
@@ -85,8 +85,8 @@ export function UiAlertDialog({
 }: UiAlertDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogBackdrop className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
-      <AlertDialogContent className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-[min(92vw,26rem)] rounded-[24px] p-6 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-2xl outline-none">
+      <AlertDialogBackdrop className="animate-dialog-backdrop fixed inset-0 z-50 bg-black/55 backdrop-blur-[3px]" />
+      <AlertDialogContent className="animate-dialog-content fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-[min(92vw,26rem)] rounded-[22px] p-6 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-2xl outline-none">
         <AlertDialogTitle className="text-base font-bold tight">{title}</AlertDialogTitle>
         {description ? (
           <AlertDialogDescription className="text-xs leading-relaxed text-[var(--ap-muted)] mt-2">

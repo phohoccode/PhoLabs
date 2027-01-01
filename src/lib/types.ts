@@ -3,6 +3,7 @@ export type ProjectStatus = 'live' | 'beta' | 'plan' | 'draft' | 'archived';
 export type ProjectLayout = 'wide' | 'half' | 'compact';
 export type ReleaseChannel = 'stable' | 'beta' | 'nightly';
 export type ReleaseStatus = 'live' | 'draft' | 'plan';
+export type ReviewDeviceType = 'phone' | 'desktop' | 'tablet';
 
 export interface SiteSettings {
   site_name: string;
@@ -53,6 +54,8 @@ export interface Project {
   icon_url: string;
   cover_key: string;
   cover_url: string;
+  screenshot_keys: string[];
+  screenshot_urls: string[];
   accent_gradient: string;
   sort_order: number;
   is_visible: boolean;
@@ -61,6 +64,49 @@ export interface Project {
   latest_release?: Release | null;
   release_count?: number;
   total_downloads?: number;
+  avg_rating?: number;
+  review_count?: number;
+}
+
+export interface PublicUser {
+  id: number;
+  name: string;
+  email: string;
+  avatar_url: string;
+}
+
+export interface ReviewItem {
+  id: number;
+  project_id: number;
+  user_id: number;
+  user_name: string;
+  user_avatar: string;
+  rating: number;
+  device_type: ReviewDeviceType;
+  comment: string;
+  helpful_count: number;
+  user_vote: 'yes' | 'no' | null;
+  is_owner: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReviewSummary {
+  average: number;
+  total: number;
+  distribution: {
+    5: number;
+    4: number;
+    3: number;
+    2: number;
+    1: number;
+  };
+}
+
+export interface ReviewsPayload {
+  summary: ReviewSummary;
+  reviews: ReviewItem[];
+  myReview: ReviewItem | null;
 }
 
 export interface SitePayload {

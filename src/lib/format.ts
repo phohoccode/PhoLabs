@@ -44,17 +44,17 @@ export function projectStatusMeta(status: ProjectStatus | string): {
 } {
   switch (status) {
     case 'live':
-      return { label: 'Miễn phí', bg: 'var(--status-live-bg)', color: 'var(--status-live-fg)' };
+      return { label: 'Miễn phí', bg: 'var(--ap-green-bg)', color: 'var(--ap-green)' };
     case 'beta':
-      return { label: 'Beta', bg: 'var(--status-plan-bg)', color: 'var(--status-plan-fg)' };
+      return { label: 'Beta', bg: 'var(--ap-amber-bg)', color: 'var(--ap-amber)' };
     case 'plan':
-      return { label: 'Sắp ra mắt', bg: 'var(--status-plan-bg)', color: 'var(--status-plan-fg)' };
+      return { label: 'Sắp ra mắt', bg: 'var(--ap-amber-bg)', color: 'var(--ap-amber)' };
     case 'draft':
-      return { label: 'Bản nháp', bg: 'var(--ui-muted)', color: 'var(--ui-muted-foreground)' };
+      return { label: 'Bản nháp', bg: 'var(--ap-card)', color: 'var(--ap-muted)' };
     case 'archived':
-      return { label: 'Lưu trữ', bg: 'var(--ui-muted)', color: 'var(--ui-muted-foreground)' };
+      return { label: 'Lưu trữ', bg: 'var(--ap-card)', color: 'var(--ap-muted)' };
     default:
-      return { label: status, bg: 'var(--ui-muted)', color: 'var(--ui-muted-foreground)' };
+      return { label: status, bg: 'var(--ap-card)', color: 'var(--ap-muted)' };
   }
 }
 
@@ -65,13 +65,13 @@ export function releaseStatusMeta(status: ReleaseStatus | string): {
 } {
   switch (status) {
     case 'live':
-      return { label: 'Sẵn sàng', bg: 'var(--status-live-bg)', color: 'var(--status-live-fg)' };
+      return { label: 'Sẵn sàng', bg: 'var(--ap-green-bg)', color: 'var(--ap-green)' };
     case 'plan':
-      return { label: 'Sắp ra mắt', bg: 'var(--status-plan-bg)', color: 'var(--status-plan-fg)' };
+      return { label: 'Sắp ra mắt', bg: 'var(--ap-amber-bg)', color: 'var(--ap-amber)' };
     case 'draft':
-      return { label: 'Nháp', bg: 'var(--ui-muted)', color: 'var(--ui-muted-foreground)' };
+      return { label: 'Nháp', bg: 'var(--ap-card)', color: 'var(--ap-muted)' };
     default:
-      return { label: status, bg: 'var(--ui-muted)', color: 'var(--ui-muted-foreground)' };
+      return { label: status, bg: 'var(--ap-card)', color: 'var(--ap-muted)' };
   }
 }
 

@@ -2,30 +2,63 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { ProjectDetailStoreApp } from '../../components/ProjectDetailStoreApp';
 import {
+  getProjectRatingStatsMap,
   getSiteSettings,
   type ProjectRow,
   type ReleaseRow,
   serializeProject,
 } from '../../../worker/lib/db';
+import { getAuthenticatedUserFromRequest } from '../../../worker/lib/userAuth';
 import { platformLabel } from '../../lib/format';
 import type { Project, Release } from '../../lib/types';
 
 const slug = (Astro.params.slug || '').trim().toLowerCase();
-const db = Astro.locals.runtime.env.DB;
+const env = Astro.locals.runtime.env;
+const db = env.DB;
 
-const [settings, projectRow] = await Promise.all([
+const [settings, projectRow, allVisibleRes, ratingsMap, initialUser] = await Promise.all([
   getSiteSettings(db),
   db
     .prepare(`SELECT * FROM projects WHERE slug = ? AND is_visible = 1 AND status != 'draft'`)
     .bind(slug)
     .first<ProjectRow>(),
+  db
+    .prepare(
+      `SELECT * FROM projects
+       WHERE is_visible = 1 AND status != 'draft'
+       ORDER BY sort_order ASC, id ASC
+       LIMIT 8`
+    )
+    .all<ProjectRow>(),
+  getProjectRatingStatsMap(db),
+  getAuthenticatedUserFromRequest(Astro.request, env),
 ]);
 
 if (!projectRow) {
   Astro.response.status = 404;
 }
 
-const project = projectRow ? (serializeProject(projectRow) as unknown as Project) : null;
+const projectRating = projectRow ? ratingsMap.get(projectRow.id) : undefined;
+const project = projectRow
+  ? ({
+      ...serializeProject(projectRow),
+      avg_rating: projectRating?.avg_rating ?? 0,
+      review_count: projectRating?.review_count ?? 0,
+    } as unknown as Project)
+  : null;
+
+const relatedProjects = allVisibleRes.results
+  .filter((row) => !projectRow || row.id !== projectRow.id)
+  .slice(0, 6)
+  .map((row) => {
+    const stat = ratingsMap.get(row.id);
+    return {
+      ...serializeProject(row),
+      avg_rating: stat?.avg_rating ?? 0,
+      review_count: stat?.review_count ?? 0,
+    };
+  }) as unknown as Project[];
+
 const releases = projectRow
   ? ((
       await db
@@ -61,6 +94,17 @@ const softwareJsonLd = project
           }
         : {}),
       ...(project.cover_url ? { image: `${origin}${project.cover_url}` } : {}),
+      ...(project.review_count && project.review_count > 0
+        ? {
+            aggregateRating: {
+              '@type': 'AggregateRating',
+              ratingValue: project.avg_rating,
+              ratingCount: project.review_count,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          }
+        : {}),
       offers: {
         '@type': 'Offer',
         price: '0',
@@ -70,7 +114,10 @@ const softwareJsonLd = project
     }
   : undefined;
 
-Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+Astro.response.headers.set(
+  'Cache-Control',
+  initialUser ? 'private, no-store' : 'public, max-age=0, must-revalidate'
+);
 ---
 
 <BaseLayout
@@ -78,7 +125,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate'
   description={project ? project.tagline : 'Ứng dụng không tồn tại hoặc đã bị ẩn.'}
   siteName={settings.site_name}
   ogType="article"
-  ogImage={project?.cover_url || project?.icon_url || undefined}
+  ogImage={project?.cover_url || project?.screenshot_urls?.[0] || project?.icon_url || undefined}
   noindex={!project}
   jsonLd={softwareJsonLd}
 >
@@ -87,7 +134,9 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate'
     settings={settings}
     project={project}
     releases={releases}
+    relatedProjects={relatedProjects}
     shareUrl={shareUrl}
     altStoreSourceUrl={altStoreSourceUrl}
+    initialUser={initialUser}
   />
 </BaseLayout>
