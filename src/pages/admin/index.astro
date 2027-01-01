@@ -4,5 +4,12 @@ import { AdminApp } from '../../components/AdminApp';
 ---
 
 <BaseLayout title="Quản trị — PhoLabs" noindex={true}>
+  <div
+    id="admin-boot-loader"
+    class="min-h-screen flex flex-col items-center justify-center gap-3 bg-[var(--ap-bg)] text-[var(--ap-muted)]"
+  >
+    <img src="/icons/icon-192.png" alt="PhoLabs" width="40" height="40" class="w-10 h-10 rounded-xl animate-pulse" />
+    <div class="text-sm">Đang mở bảng quản trị…</div>
+  </div>
   <AdminApp client:only="react" />
 </BaseLayout>

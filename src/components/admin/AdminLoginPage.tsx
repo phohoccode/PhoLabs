@@ -45,7 +45,6 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -59,9 +58,6 @@ export function AdminLoginPage() {
         if (me.authenticated) {
           navigate('/admin', { replace: true });
         }
-      })
-      .finally(() => {
-        if (active) setChecking(false);
       });
     return () => {
       active = false;
@@ -188,10 +184,7 @@ export function AdminLoginPage() {
 
         {/* Centered form */}
         <main className="flex-1 flex items-center justify-center py-10">
-          {checking ? (
-            <div className="text-sm text-[var(--ap-muted)]">Đang kiểm tra phiên đăng nhập…</div>
-          ) : (
-            <div className="w-full max-w-[390px] animate-page-in">
+          <div className="w-full max-w-[390px] animate-page-in">
               <div className="mb-7">
                 <PhoLabsLogo className="w-12 h-12 rounded-2xl mb-5 shadow-md lg:hidden" />
                 <h1 className="text-2xl sm:text-3xl font-bold tight">Đăng nhập quản trị</h1>
@@ -261,7 +254,6 @@ export function AdminLoginPage() {
                 </UiButton>
               </div>
             </div>
-          )}
         </main>
 
         <div className="text-center lg:text-left text-xs text-[var(--ap-muted)]">

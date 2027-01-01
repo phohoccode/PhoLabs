@@ -166,7 +166,12 @@ adminRoutes.get('/overview', async (c) => {
           user_avatar: string;
         }>()
         .catch(() => ({ results: [] })),
-      listAllR2Objects(c.env.RELEASES_BUCKET),
+      Promise.race([
+        c.env.RELEASES_BUCKET.list({ limit: 250 })
+          .then((r) => r.objects)
+          .catch(() => [] as R2Object[]),
+        new Promise<R2Object[]>((resolve) => setTimeout(() => resolve([]), 500)),
+      ]),
       getSiteSettings(c.env.DB),
     ]);
 

@@ -1,17 +1,44 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { ToastProvider } from '@/context/ToastContext';
-import { AdminLoginPage } from './admin/AdminLoginPage';
 import { AdminLayout } from './admin/AdminLayout';
-import { AdminOverviewTab } from './admin/AdminOverviewTab';
-import { AdminProjectsTab } from './admin/AdminProjectsTab';
-import { AdminReleasesTab } from './admin/AdminReleasesTab';
-import { AdminUsersTab } from './admin/AdminUsersTab';
-import { AdminReviewsTab } from './admin/AdminReviewsTab';
-import { AdminFeedbackTab } from './admin/AdminFeedbackTab';
-import { AdminR2Tab } from './admin/AdminR2Tab';
-import { AdminSettingsTab } from './admin/AdminSettingsTab';
+
+const AdminLoginPage = lazy(() =>
+  import('./admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage }))
+);
+const AdminOverviewTab = lazy(() =>
+  import('./admin/AdminOverviewTab').then((m) => ({ default: m.AdminOverviewTab }))
+);
+const AdminProjectsTab = lazy(() =>
+  import('./admin/AdminProjectsTab').then((m) => ({ default: m.AdminProjectsTab }))
+);
+const AdminReleasesTab = lazy(() =>
+  import('./admin/AdminReleasesTab').then((m) => ({ default: m.AdminReleasesTab }))
+);
+const AdminUsersTab = lazy(() =>
+  import('./admin/AdminUsersTab').then((m) => ({ default: m.AdminUsersTab }))
+);
+const AdminReviewsTab = lazy(() =>
+  import('./admin/AdminReviewsTab').then((m) => ({ default: m.AdminReviewsTab }))
+);
+const AdminFeedbackTab = lazy(() =>
+  import('./admin/AdminFeedbackTab').then((m) => ({ default: m.AdminFeedbackTab }))
+);
+const AdminR2Tab = lazy(() =>
+  import('./admin/AdminR2Tab').then((m) => ({ default: m.AdminR2Tab }))
+);
+const AdminSettingsTab = lazy(() =>
+  import('./admin/AdminSettingsTab').then((m) => ({ default: m.AdminSettingsTab }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-[45vh] flex items-center justify-center text-sm text-[var(--ap-muted)]">
+      Đang tải…
+    </div>
+  );
+}
 
 class AdminErrorBoundary extends Component<
   { children: ReactNode },
@@ -53,26 +80,32 @@ class AdminErrorBoundary extends Component<
 }
 
 export function AdminApp() {
+  useEffect(() => {
+    document.getElementById('admin-boot-loader')?.remove();
+  }, []);
+
   return (
     <AdminErrorBoundary>
       <ThemeProvider>
         <ToastProvider>
           <BrowserRouter>
-            <Routes>
-              <Route path="/admin/login" element={<AdminLoginPage />} />
-              <Route path="/admin" element={<AdminLayout />}>
-                <Route index element={<AdminOverviewTab />} />
-                <Route path="projects" element={<AdminProjectsTab />} />
-                <Route path="releases" element={<AdminReleasesTab />} />
-                <Route path="users" element={<AdminUsersTab />} />
-                <Route path="reviews" element={<AdminReviewsTab />} />
-                <Route path="feedback" element={<AdminFeedbackTab />} />
-                <Route path="files" element={<AdminR2Tab />} />
-                <Route path="r2" element={<Navigate to="/admin/files" replace />} />
-                <Route path="settings" element={<AdminSettingsTab />} />
-              </Route>
-              <Route path="*" element={<Navigate to="/admin" replace />} />
-            </Routes>
+            <Suspense fallback={<RouteLoadingFallback />}>
+              <Routes>
+                <Route path="/admin/login" element={<AdminLoginPage />} />
+                <Route path="/admin" element={<AdminLayout />}>
+                  <Route index element={<AdminOverviewTab />} />
+                  <Route path="projects" element={<AdminProjectsTab />} />
+                  <Route path="releases" element={<AdminReleasesTab />} />
+                  <Route path="users" element={<AdminUsersTab />} />
+                  <Route path="reviews" element={<AdminReviewsTab />} />
+                  <Route path="feedback" element={<AdminFeedbackTab />} />
+                  <Route path="files" element={<AdminR2Tab />} />
+                  <Route path="r2" element={<Navigate to="/admin/files" replace />} />
+                  <Route path="settings" element={<AdminSettingsTab />} />
+                </Route>
+                <Route path="*" element={<Navigate to="/admin" replace />} />
+              </Routes>
+            </Suspense>
           </BrowserRouter>
         </ToastProvider>
       </ThemeProvider>
