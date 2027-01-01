@@ -24,13 +24,14 @@ export function AppIconSvg({
   const textClass = size === 'lg' ? 'text-2xl' : size === 'sm' ? 'text-xs' : 'text-lg';
 
   const defaultGradient =
-    slug === 'iclipvault'
+    accentGradient.trim() ||
+    (slug === 'iclipvault'
       ? 'linear-gradient(145deg, #0A84FF 0%, #0055D4 100%)'
       : slug === 'iswipeclean'
         ? 'linear-gradient(145deg, #FF375F 0%, #AF52DE 55%, #5E5CE6 100%)'
         : slug === 'idocshield'
           ? 'linear-gradient(145deg, #30D158 0%, #0F766E 100%)'
-          : accentGradient || 'linear-gradient(145deg, #0071E3 0%, #2997FF 100%)';
+          : 'linear-gradient(145deg, #0071E3 0%, #2997FF 100%)');
 
   if (iconUrl) {
     return (

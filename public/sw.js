@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pholabs-pwa-v1';
+const CACHE_NAME = 'pholabs-pwa-v3';
 const STATIC_ASSETS = [
   '/offline.html',
   '/favicon.svg',

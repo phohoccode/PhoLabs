@@ -28,9 +28,9 @@ export const slugSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .min(1, 'Slug không được để trống')
-  .max(64, 'Slug tối đa 64 ký tự')
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug chỉ gồm chữ thường, số và dấu gạch ngang');
+  .min(1, 'Đường dẫn không được để trống')
+  .max(64, 'Đường dẫn tối đa 64 ký tự')
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Đường dẫn chỉ gồm chữ thường, số và dấu gạch ngang');
 
 export const createProjectSchema = z.object({
   slug: slugSchema,
@@ -46,7 +46,7 @@ export const createProjectSchema = z.object({
     .string()
     .trim()
     .max(300)
-    .refine((v) => v === '' || /^https?:\/\//i.test(v), 'URL repo phải bắt đầu bằng http:// hoặc https://')
+    .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Liên kết kho mã nguồn phải bắt đầu bằng http:// hoặc https://')
     .optional()
     .default(''),
   license: z.string().trim().max(40).optional().default('MIT'),
@@ -70,7 +70,18 @@ export const createPlanReleaseSchema = z.object({
   channel: z.enum(RELEASE_CHANNELS).default('stable'),
   status: z.enum(RELEASE_STATUSES).default('plan'),
   is_latest: z.boolean().default(false),
+  external_url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (v) => v === '' || /^https?:\/\//i.test(v),
+      'Liên kết tải ngoài phải bắt đầu bằng http:// hoặc https://'
+    )
+    .optional()
+    .default(''),
   file_name: z.string().trim().max(180).optional().default(''),
+  file_size_bytes: z.number().int().min(0).max(20_000_000_000).optional().default(0),
   changelog_md: z.string().max(20000).optional().default(''),
   released_at: z.string().trim().max(64).optional(),
 });
@@ -80,6 +91,17 @@ export const updateReleaseSchema = z.object({
   channel: z.enum(RELEASE_CHANNELS).optional(),
   status: z.enum(RELEASE_STATUSES).optional(),
   is_latest: z.boolean().optional(),
+  external_url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (v) => v === '' || /^https?:\/\//i.test(v),
+      'Liên kết tải ngoài phải bắt đầu bằng http:// hoặc https://'
+    )
+    .optional(),
+  file_name: z.string().trim().max(180).optional(),
+  file_size_bytes: z.number().int().min(0).max(20_000_000_000).optional(),
   changelog_md: z.string().max(20000).optional(),
   released_at: z.string().trim().max(64).optional(),
 });
@@ -93,7 +115,7 @@ export const settingsSchema = z.object({
     .string()
     .trim()
     .max(300)
-    .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Link GitHub phải bắt đầu bằng http:// hoặc https://'),
+    .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Liên kết GitHub phải bắt đầu bằng http:// hoặc https://'),
   footer_text: z.string().trim().max(240),
   r2_public_domain: z
     .string()
@@ -101,7 +123,7 @@ export const settingsSchema = z.object({
     .max(200)
     .refine(
       (v) => v === '' || /^[a-z0-9.-]+$/i.test(v) || /^https?:\/\/[a-z0-9.-]+$/i.test(v),
-      'Domain R2 không hợp lệ'
+      'Tên miền tải tệp không hợp lệ'
     ),
 });
 
@@ -118,6 +140,16 @@ export const createReviewSchema = z.object({
 export const voteReviewSchema = z.object({
   helpful: z.boolean(),
 });
+
+export function isValidHttpUrl(url?: string | null): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export function isSafeR2Key(key: string): boolean {
   if (!key || key.length > 300) return false;

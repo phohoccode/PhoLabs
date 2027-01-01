@@ -56,7 +56,7 @@ export function AdminSettingsTab() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
-            Tên Website / Thương hiệu *
+            Tên trang web / Thương hiệu *
           </label>
           <UiInput
             required
@@ -94,7 +94,7 @@ export function AdminSettingsTab() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Link GitHub</label>
+          <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Liên kết GitHub</label>
           <UiInput
             value={settings.github_url}
             onValueChange={(v) => setSettings({ ...settings, github_url: v })}
@@ -115,7 +115,7 @@ export function AdminSettingsTab() {
       </div>
 
       <div>
-        <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Nội dung Footer</label>
+        <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Nội dung chân trang</label>
         <UiInput
           value={settings.footer_text}
           onValueChange={(v) => setSettings({ ...settings, footer_text: v })}

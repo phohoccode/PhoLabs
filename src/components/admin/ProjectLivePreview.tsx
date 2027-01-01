@@ -81,7 +81,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
             }`}
           >
             <Monitor className="w-3.5 h-3.5" />
-            <span>Desktop</span>
+            <span>Máy tính</span>
           </button>
           <button
             type="button"
@@ -93,7 +93,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
             }`}
           >
             <Smartphone className="w-3.5 h-3.5" />
-            <span>Mobile</span>
+            <span>Điện thoại</span>
           </button>
         </div>
       </div>
@@ -274,7 +274,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                       />
                     ) : (
                       <p className="text-sm text-[var(--ap-muted)]">
-                        {project.tagline || 'Nhập nội dung Markdown bên trái để xem trước trực tiếp tại đây.'}
+                        {project.tagline || 'Nhập nội dung mô tả bên trái để xem trước trực tiếp tại đây.'}
                       </p>
                     )}
 

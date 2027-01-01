@@ -23,12 +23,30 @@ export interface Release {
   status: ReleaseStatus;
   is_latest: number;
   r2_key: string;
+  external_url?: string;
   file_name: string;
   file_size_bytes: number;
   sha256: string;
   changelog_md: string;
   download_count: number;
   released_at: string;
+}
+
+export interface GithubReleaseAsset {
+  name: string;
+  size: number;
+  download_url: string;
+}
+
+export interface GithubLatestRelease {
+  tag_name: string;
+  version: string;
+  name: string;
+  body: string;
+  html_url: string;
+  published_at: string;
+  prerelease: boolean;
+  assets: GithubReleaseAsset[];
 }
 
 export interface ReleaseWithProject extends Release {

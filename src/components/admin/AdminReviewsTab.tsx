@@ -14,7 +14,7 @@ import type { AdminOutletContext } from './AdminLayout';
 const RATING_FILTERS = ['all', '5', '4', '3', '2', '1'] as const;
 
 function deviceLabel(device: string): string {
-  if (device === 'desktop') return 'Desktop';
+  if (device === 'desktop') return 'Máy tính';
   if (device === 'tablet') return 'Máy tính bảng';
   return 'Điện thoại';
 }
@@ -143,7 +143,7 @@ export function AdminReviewsTab() {
             <UiInput
               value={query}
               onValueChange={setQuery}
-              placeholder="Tên user, nội dung…"
+              placeholder="Tên người dùng, nội dung…"
               start={<Search />}
             />
           </div>

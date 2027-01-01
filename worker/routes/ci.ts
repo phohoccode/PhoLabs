@@ -47,7 +47,15 @@ ciRoutes.post('/releases', async (c) => {
   const r2Key = buildSafeReleaseKey(project.slug, safeFileName);
 
   if (/^[0-9a-f]{64}$/.test(sha256)) {
-    await c.env.RELEASES_BUCKET.put(r2Key, file.stream(), {
+    const body =
+      file.size <= 15 * 1024 * 1024 || typeof FixedLengthStream !== 'function'
+        ? await file.arrayBuffer()
+        : (() => {
+            const { readable, writable } = new FixedLengthStream(file.size);
+            void file.stream().pipeTo(writable);
+            return readable;
+          })();
+    await c.env.RELEASES_BUCKET.put(r2Key, body, {
       httpMetadata: {
         contentType: file.type || 'application/octet-stream',
         contentDisposition: `attachment; filename="${safeFileName}"`,

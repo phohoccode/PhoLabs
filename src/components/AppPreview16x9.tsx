@@ -34,13 +34,15 @@ export function AppPreview16x9({
         <div
           className="w-full h-full p-4 flex items-center justify-center relative overflow-hidden transition-transform duration-300 group-hover:scale-[1.02]"
           style={{
-            background: 'linear-gradient(135deg, #061A3A 0%, #0A4D9C 55%, #0071E3 100%)',
+            background:
+              project.accent_gradient?.trim() ||
+              'linear-gradient(135deg, #061A3A 0%, #0A4D9C 55%, #0071E3 100%)',
           }}
         >
           <div className="w-full max-w-[260px] rounded-2xl bg-[#11141C]/90 border border-white/15 p-3 shadow-2xl space-y-2 text-white">
             <div className="flex items-center justify-between text-[10px] text-white/70 pb-1.5 border-b border-white/10">
-              <span className="font-semibold text-white">Lịch sử Clipboard</span>
-              <span className="tabular text-[#60B2FF]">100% Local</span>
+              <span className="font-semibold text-white">Lịch sử sao chép</span>
+              <span className="tabular text-[#60B2FF]">100% ngoại tuyến</span>
             </div>
             <div className="rounded-xl bg-white/10 px-2.5 py-2 flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -52,8 +54,8 @@ export function AppPreview16x9({
               </span>
             </div>
             <div className="rounded-xl bg-white/5 px-2.5 py-1.5 flex items-center justify-between gap-2">
-              <span className="text-[10px] text-white/80 truncate">Keyboard Extension • Back Tap</span>
-              <span className="text-[9px] text-white/55 tabular shrink-0">2m</span>
+              <span className="text-[10px] text-white/80 truncate">Bàn phím nhanh • Chạm lưng</span>
+              <span className="text-[9px] text-white/55 tabular shrink-0">2p</span>
             </div>
           </div>
         </div>
@@ -61,7 +63,9 @@ export function AppPreview16x9({
         <div
           className="w-full h-full p-4 flex items-center justify-center relative overflow-hidden transition-transform duration-300 group-hover:scale-[1.02]"
           style={{
-            background: 'linear-gradient(135deg, #1E1B4B 0%, #831843 52%, #EA580C 100%)',
+            background:
+              project.accent_gradient?.trim() ||
+              'linear-gradient(135deg, #1E1B4B 0%, #831843 52%, #EA580C 100%)',
           }}
         >
           <div className="relative w-44 h-28 flex items-center justify-center">
@@ -93,7 +97,9 @@ export function AppPreview16x9({
         <div
           className="w-full h-full p-4 flex items-center justify-center relative overflow-hidden transition-transform duration-300 group-hover:scale-[1.02]"
           style={{
-            background: 'linear-gradient(135deg, #062C2B 0%, #0F5132 55%, #16A34A 100%)',
+            background:
+              project.accent_gradient?.trim() ||
+              'linear-gradient(135deg, #062C2B 0%, #0F5132 55%, #16A34A 100%)',
           }}
         >
           <div className="relative w-56 h-28 rounded-2xl bg-white/95 text-[#0F172A] p-3 flex flex-col justify-between shadow-2xl overflow-hidden">
@@ -102,7 +108,7 @@ export function AppPreview16x9({
                 <ShieldCheck className="w-3.5 h-3.5 text-[#137333]" />
                 <span>Giấy tờ bảo vệ</span>
               </span>
-              <span className="text-[#137333]">EXIF Off</span>
+              <span className="text-[#137333]">Đã xóa vị trí</span>
             </div>
             <div className="space-y-1.5 opacity-45">
               <div className="h-1.5 w-24 rounded bg-slate-600" />
@@ -111,7 +117,7 @@ export function AppPreview16x9({
             </div>
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center -rotate-12">
               <span className="text-[10px] font-black tracking-[0.16em] px-2 py-0.5 rounded border border-red-600/50 text-red-600/60 whitespace-nowrap">
-                WATERMARK AN TOÀN
+                ĐÓNG DẤU AN TOÀN
               </span>
             </div>
           </div>

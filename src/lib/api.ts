@@ -2,6 +2,7 @@ import type {
   AdminOverview,
   AdminReviewsPayload,
   AdminUserItem,
+  GithubLatestRelease,
   Project,
   PublicUser,
   R2ExplorerPayload,
@@ -163,6 +164,10 @@ export const api = {
 
   // Admin releases
   getAdminReleases: () => request<{ releases: ReleaseWithProject[] }>('/api/admin/releases'),
+  fetchGithubLatestRelease: (repoUrl: string) =>
+    request<{ release: GithubLatestRelease }>(
+      `/api/admin/github/latest-release?repo=${encodeURIComponent(repoUrl)}`
+    ),
   createPlanRelease: (payload: Record<string, unknown>) =>
     request<{ release: Release }>('/api/admin/releases', {
       method: 'POST',

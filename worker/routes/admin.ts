@@ -18,6 +18,7 @@ import {
   deleteR2ObjectsSchema,
   extFromMime,
   isSafeR2Key,
+  isValidHttpUrl,
   MAX_DIRECT_RELEASE_BYTES,
   MAX_MEDIA_BYTES,
   RELEASE_CHANNELS,
@@ -33,6 +34,16 @@ import { logError, logInfo } from '../lib/logger';
 export const adminRoutes = new Hono<{ Bindings: Env; Variables: { adminUser: string } }>();
 
 adminRoutes.use('*', requireAdmin);
+
+async function fileToR2Body(file: File): Promise<ArrayBuffer | ReadableStream> {
+  // Always use ArrayBuffer for <= 15 MB (all images & small releases) or when FixedLengthStream isn't available (Node dev proxy)
+  if (file.size <= 15 * 1024 * 1024 || typeof FixedLengthStream !== 'function') {
+    return file.arrayBuffer();
+  }
+  const { readable, writable } = new FixedLengthStream(file.size);
+  void file.stream().pipeTo(writable);
+  return readable;
+}
 
 async function listAllR2Objects(bucket: R2Bucket): Promise<R2Object[]> {
   const all: R2Object[] = [];
@@ -458,7 +469,7 @@ adminRoutes.post('/projects', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const parsed = createProjectSchema.safeParse(body);
@@ -523,7 +534,7 @@ adminRoutes.post('/projects', async (c) => {
 
 adminRoutes.patch('/projects/:id', async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Project ID không hợp lệ.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Mã dự án không hợp lệ.' }, 400);
 
   const existing = await c.env.DB.prepare('SELECT * FROM projects WHERE id = ?').bind(id).first<ProjectRow>();
   if (!existing) return c.json({ error: 'Không tìm thấy dự án.' }, 404);
@@ -532,7 +543,7 @@ adminRoutes.patch('/projects/:id', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const parsed = updateProjectSchema.safeParse(body);
@@ -622,7 +633,7 @@ adminRoutes.patch('/projects/:id', async (c) => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('UNIQUE') || msg.includes('slug')) {
-      return c.json({ error: 'Slug đã tồn tại.' }, 409);
+      return c.json({ error: 'Đường dẫn ứng dụng này đã tồn tại.' }, 409);
     }
     throw err;
   }
@@ -630,7 +641,7 @@ adminRoutes.patch('/projects/:id', async (c) => {
 
 adminRoutes.delete('/projects/:id', async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Project ID không hợp lệ.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Mã dự án không hợp lệ.' }, 400);
 
   const deleteR2 = c.req.query('deleteR2') === 'true';
   const existing = await c.env.DB.prepare('SELECT * FROM projects WHERE id = ?').bind(id).first<ProjectRow>();
@@ -672,7 +683,7 @@ adminRoutes.post('/projects/reorder', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const parsed = reorderProjectsSchema.safeParse(body);
@@ -709,13 +720,14 @@ adminRoutes.post('/media', async (c) => {
     return c.json({ error: 'Kích thước ảnh phải nhỏ hơn 10 MB.' }, 400);
   }
   if (!ALLOWED_MEDIA_MIMES.has(file.type)) {
-    return c.json({ error: `Định dạng ảnh không được hỗ trợ (${file.type || 'unknown'}).` }, 400);
+    return c.json({ error: `Định dạng ảnh không được hỗ trợ (${file.type || 'không xác định'}).` }, 400);
   }
 
   const ext = extFromMime(file.type, file.name);
   const key = buildSafeMediaKey(slug, kind, ext);
+  const body = await file.arrayBuffer();
 
-  await c.env.RELEASES_BUCKET.put(key, file.stream(), {
+  await c.env.RELEASES_BUCKET.put(key, body, {
     httpMetadata: {
       contentType: file.type,
       cacheControl: 'public, max-age=31536000, immutable',
@@ -740,20 +752,100 @@ adminRoutes.get('/releases', async (c) => {
   return c.json({ releases: res.results });
 });
 
-// Create a plan/draft release without uploading a binary yet
+// Fetch latest public release metadata + assets from a GitHub repo URL
+adminRoutes.get('/github/latest-release', async (c) => {
+  const repoRaw = (c.req.query('repo') || '').trim();
+  const match = repoRaw.match(/^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
+  if (!match) {
+    return c.json({ error: 'Liên kết GitHub không hợp lệ (cần dạng https://github.com/tên-tài-khoản/tên-kho).' }, 400);
+  }
+  const owner = match[1];
+  const repo = match[2].replace(/\.git$/i, '');
+
+  const ghHeaders = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'PhoLabs-Hub/1.0',
+  };
+
+  let res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`, {
+    headers: ghHeaders,
+  });
+
+  // Fallback to newest release (including pre-releases) if /releases/latest returns 404
+  let ghData: Record<string, unknown> | null = null;
+  if (res.ok) {
+    ghData = (await res.json()) as Record<string, unknown>;
+  } else if (res.status === 404) {
+    const listRes = await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases?per_page=1`,
+      { headers: ghHeaders }
+    );
+    if (listRes.ok) {
+      const list = (await listRes.json()) as Record<string, unknown>[];
+      if (Array.isArray(list) && list.length > 0) {
+        ghData = list[0];
+      }
+    }
+  } else if (res.status === 403) {
+    return c.json({ error: 'GitHub tạm giới hạn tốc độ truy vấn. Vui lòng thử lại sau ít phút hoặc dán liên kết trực tiếp.' }, 429);
+  }
+
+  if (!ghData) {
+    return c.json(
+      { error: 'Không tìm thấy bản phát hành công khai nào trên kho GitHub này (hoặc kho đang ở chế độ riêng tư).' },
+      404
+    );
+  }
+
+  const tagName = String(ghData.tag_name || '').trim();
+  const version = tagName.replace(/^v/i, '') || '1.0.0';
+  const rawAssets = Array.isArray(ghData.assets) ? ghData.assets : [];
+  const assets = rawAssets
+    .map((a) => {
+      const item = a as Record<string, unknown>;
+      return {
+        name: String(item.name || ''),
+        size: Number(item.size || 0),
+        download_url: String(item.browser_download_url || ''),
+      };
+    })
+    .filter((a) => a.name && isValidHttpUrl(a.download_url));
+
+  return c.json({
+    release: {
+      tag_name: tagName,
+      version,
+      name: String(ghData.name || tagName || version),
+      body: String(ghData.body || '').trim(),
+      html_url: String(ghData.html_url || ''),
+      published_at: String(ghData.published_at || ''),
+      prerelease: Boolean(ghData.prerelease),
+      assets,
+    },
+  });
+});
+
+// Create a plan/draft release OR a live external-link release (GitHub Releases / direct URL)
 adminRoutes.post('/releases', async (c) => {
   let body: unknown;
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const parsed = createPlanReleaseSchema.safeParse(body);
   if (!parsed.success) {
-    return c.json({ error: parsed.error.issues[0]?.message ?? 'Dữ liệu release không hợp lệ.' }, 400);
+    return c.json({ error: parsed.error.issues[0]?.message ?? 'Dữ liệu bản phát hành không hợp lệ.' }, 400);
   }
   const d = parsed.data;
+
+  if (d.status === 'live' && !isValidHttpUrl(d.external_url)) {
+    return c.json(
+      { error: 'Bản phát hành trực tiếp cần có tệp tải lên hoặc liên kết tải ngoài hợp lệ.' },
+      400
+    );
+  }
 
   const project = await c.env.DB.prepare('SELECT id FROM projects WHERE id = ?').bind(d.project_id).first();
   if (!project) return c.json({ error: 'Không tìm thấy dự án.' }, 404);
@@ -762,11 +854,15 @@ adminRoutes.post('/releases', async (c) => {
     await c.env.DB.prepare('UPDATE releases SET is_latest = 0 WHERE project_id = ?').bind(d.project_id).run();
   }
 
+  const derivedFileName =
+    d.file_name ||
+    (d.external_url ? decodeURIComponent(d.external_url.split('?')[0].split('/').pop() || '') : '');
+
   const inserted = await c.env.DB.prepare(
     `INSERT INTO releases (
-      project_id, version, channel, status, is_latest, r2_key, file_name,
+      project_id, version, channel, status, is_latest, r2_key, external_url, file_name,
       file_size_bytes, sha256, changelog_md, released_at
-    ) VALUES (?, ?, ?, ?, ?, '', ?, 0, '', ?, COALESCE(?, datetime('now')))
+    ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, '', ?, COALESCE(?, datetime('now')))
     RETURNING *`
   )
     .bind(
@@ -775,7 +871,9 @@ adminRoutes.post('/releases', async (c) => {
       d.channel,
       d.status,
       d.is_latest ? 1 : 0,
-      d.file_name,
+      d.external_url,
+      derivedFileName.slice(0, 180),
+      d.file_size_bytes || 0,
       d.changelog_md,
       d.released_at || null
     )
@@ -802,7 +900,7 @@ adminRoutes.post('/releases/upload', async (c) => {
     return c.json({ error: 'Phiên bản không hợp lệ.' }, 400);
   }
   if (!(RELEASE_CHANNELS as readonly string[]).includes(channel)) {
-    return c.json({ error: 'Channel không hợp lệ.' }, 400);
+    return c.json({ error: 'Kênh phát hành không hợp lệ.' }, 400);
   }
   if (!(RELEASE_STATUSES as readonly string[]).includes(status)) {
     return c.json({ error: 'Trạng thái không hợp lệ.' }, 400);
@@ -825,9 +923,10 @@ adminRoutes.post('/releases/upload', async (c) => {
   const safeFileName = sanitizeFileName(file.name);
   const r2Key = buildSafeReleaseKey(project.slug, safeFileName);
 
-  // Stream file directly to storage without buffering in memory
+  // Upload with known length (compatible with both Cloudflare Workers and local dev proxy)
   const sha256 = '';
-  await c.env.RELEASES_BUCKET.put(r2Key, file.stream(), {
+  const body = await fileToR2Body(file);
+  await c.env.RELEASES_BUCKET.put(r2Key, body, {
     httpMetadata: {
       contentType: file.type || 'application/octet-stream',
       contentDisposition: `attachment; filename="${safeFileName}"`,
@@ -901,10 +1000,11 @@ adminRoutes.put('/releases/multipart/part', async (c) => {
   if (!isSafeR2Key(key) || !uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
     return c.json({ error: 'Tham số multipart part không hợp lệ.' }, 400);
   }
-  if (!c.req.raw.body) return c.json({ error: 'Thiếu dữ liệu chunk.' }, 400);
+  const chunkBuf = await c.req.arrayBuffer();
+  if (chunkBuf.byteLength === 0) return c.json({ error: 'Thiếu dữ liệu chunk.' }, 400);
 
   const upload = c.env.RELEASES_BUCKET.resumeMultipartUpload(key, uploadId);
-  const part = await upload.uploadPart(partNumber, c.req.raw.body);
+  const part = await upload.uploadPart(partNumber, chunkBuf);
   return c.json({ partNumber: part.partNumber, etag: part.etag });
 });
 
@@ -972,7 +1072,7 @@ adminRoutes.post('/releases/multipart/abort', async (c) => {
 
 adminRoutes.patch('/releases/:id', async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Release ID không hợp lệ.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Mã bản phát hành không hợp lệ.' }, 400);
 
   const existing = await c.env.DB.prepare('SELECT * FROM releases WHERE id = ?').bind(id).first<ReleaseRow>();
   if (!existing) return c.json({ error: 'Không tìm thấy bản phát hành.' }, 404);
@@ -981,7 +1081,7 @@ adminRoutes.patch('/releases/:id', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const parsed = updateReleaseSchema.safeParse(body);
@@ -990,11 +1090,27 @@ adminRoutes.patch('/releases/:id', async (c) => {
   }
   const d = parsed.data;
 
+  const nextExternalUrl = d.external_url !== undefined ? d.external_url : existing.external_url ?? '';
+  const nextStatus = d.status ?? existing.status;
+  if (nextStatus === 'live' && !existing.r2_key && !isValidHttpUrl(nextExternalUrl)) {
+    return c.json(
+      { error: 'Không thể phát hành trực tiếp khi chưa có tệp cài đặt hoặc liên kết tải ngoài.' },
+      400
+    );
+  }
+
   if (d.is_latest === true) {
     await c.env.DB.prepare('UPDATE releases SET is_latest = 0 WHERE project_id = ? AND id != ?')
       .bind(existing.project_id, id)
       .run();
   }
+
+  const nextFileName =
+    d.file_name !== undefined
+      ? d.file_name
+      : !existing.file_name && nextExternalUrl
+        ? decodeURIComponent(nextExternalUrl.split('?')[0].split('/').pop() || '').slice(0, 180)
+        : existing.file_name;
 
   const updated = await c.env.DB.prepare(
     `UPDATE releases SET
@@ -1002,6 +1118,9 @@ adminRoutes.patch('/releases/:id', async (c) => {
       channel = ?,
       status = ?,
       is_latest = ?,
+      external_url = ?,
+      file_name = ?,
+      file_size_bytes = ?,
       changelog_md = ?,
       released_at = ?
      WHERE id = ?
@@ -1010,8 +1129,11 @@ adminRoutes.patch('/releases/:id', async (c) => {
     .bind(
       d.version ?? existing.version,
       d.channel ?? existing.channel,
-      d.status ?? existing.status,
+      nextStatus,
       d.is_latest !== undefined ? (d.is_latest ? 1 : 0) : existing.is_latest,
+      nextExternalUrl,
+      nextFileName,
+      d.file_size_bytes !== undefined ? d.file_size_bytes : existing.file_size_bytes,
       d.changelog_md ?? existing.changelog_md,
       d.released_at ?? existing.released_at,
       id
@@ -1023,7 +1145,7 @@ adminRoutes.patch('/releases/:id', async (c) => {
 
 adminRoutes.delete('/releases/:id', async (c) => {
   const id = Number(c.req.param('id'));
-  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Release ID không hợp lệ.' }, 400);
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Mã bản phát hành không hợp lệ.' }, 400);
 
   const existing = await c.env.DB.prepare('SELECT * FROM releases WHERE id = ?').bind(id).first<ReleaseRow>();
   if (!existing) return c.json({ error: 'Không tìm thấy bản phát hành.' }, 404);
@@ -1134,7 +1256,7 @@ adminRoutes.put('/settings', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON không hợp lệ.' }, 400);
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
   }
 
   const parsed = settingsSchema.safeParse(body);

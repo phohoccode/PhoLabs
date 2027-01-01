@@ -1,5 +1,13 @@
 ---
 import { ClientRouter } from 'astro:transitions';
+import '@fontsource/google-sans/latin-400.css';
+import '@fontsource/google-sans/latin-500.css';
+import '@fontsource/google-sans/latin-600.css';
+import '@fontsource/google-sans/latin-700.css';
+import '@fontsource/google-sans/vietnamese-400.css';
+import '@fontsource/google-sans/vietnamese-500.css';
+import '@fontsource/google-sans/vietnamese-600.css';
+import '@fontsource/google-sans/vietnamese-700.css';
 import '../index.css';
 
 interface Props {
@@ -53,7 +61,7 @@ const resolvedOgImage = ogImage
     <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content={isAdminPath ? 'PhoLabs Admin' : siteName} />
+    <meta name="apple-mobile-web-app-title" content={isAdminPath ? 'PhoLabs Quản trị' : siteName} />
 
     <!-- Open Graph -->
     <meta property="og:locale" content="vi_VN" />

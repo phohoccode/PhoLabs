@@ -21,7 +21,8 @@ export const GET: APIRoute = async ({ site, request, locals }) => {
       .prepare(
         `SELECT r.* FROM releases r
          INNER JOIN projects p ON p.id = r.project_id
-         WHERE p.is_visible = 1 AND p.platform = 'ios' AND r.status = 'live' AND r.r2_key != ''
+         WHERE p.is_visible = 1 AND p.platform = 'ios' AND r.status = 'live'
+           AND (r.r2_key != '' OR COALESCE(r.external_url, '') != '')
          ORDER BY r.is_latest DESC, r.released_at DESC, r.id DESC`
       )
       .all<ReleaseRow>(),

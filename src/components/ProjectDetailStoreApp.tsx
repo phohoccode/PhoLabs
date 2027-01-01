@@ -25,6 +25,7 @@ import type { Project, PublicUser, Release, ReviewDeviceType, SiteSettings } fro
 import {
   formatBytes,
   formatDate,
+  isLiveDownloadable,
   platformLabel,
   projectStatusMeta,
   releaseStatusMeta,
@@ -112,7 +113,7 @@ function ProjectDetailContent({
   }
 
   const latestRelease = releases[0] ?? null;
-  const latestLive = releases.find((r) => r.status === 'live' && r.r2_key) ?? null;
+  const latestLive = releases.find((r) => isLiveDownloadable(r)) ?? null;
   const totalDownloads = releases.reduce((sum, r) => sum + (r.download_count || 0), 0);
   const st = projectStatusMeta(project.status);
   const heroBgImage = project.cover_url || project.screenshot_urls?.[0] || '';
@@ -158,7 +159,7 @@ function ProjectDetailContent({
             />
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            {isLive && rel.r2_key ? (
+            {isLiveDownloadable(rel) ? (
               <UiButton
                 variant="primary"
                 size="sm"
@@ -476,7 +477,7 @@ function ProjectDetailContent({
               <div className="pt-2 border-t border-[var(--ap-border)]">
                 <button
                   type="button"
-                  onClick={() => copyText(altStoreSourceUrl, 'Đã sao chép AltStore Source', altStoreSourceUrl)}
+                  onClick={() => copyText(altStoreSourceUrl, 'Đã sao chép nguồn AltStore', altStoreSourceUrl)}
                   className="w-full h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] hover:bg-[var(--ap-card)] cursor-pointer transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5 text-[var(--ap-blue)]" />

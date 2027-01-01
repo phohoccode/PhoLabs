@@ -25,6 +25,7 @@ import type { Project, PublicUser, ReleaseWithProject, SiteSettings } from '@/li
 import {
   formatBytes,
   formatDate,
+  isLiveDownloadable,
   platformLabel,
   projectStatusMeta,
   releaseStatusMeta,
@@ -279,7 +280,7 @@ function PlayStoreContent({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            {isLive && rel.r2_key ? (
+            {isLiveDownloadable(rel) ? (
               <UiButton
                 variant="primary"
                 size="sm"
@@ -334,10 +335,9 @@ function PlayStoreContent({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredProjects.map((project, idx) => {
-                const liveRel =
-                  project.latest_release?.status === 'live' && project.latest_release.r2_key
-                    ? project.latest_release
-                    : null;
+                const liveRel = isLiveDownloadable(project.latest_release)
+                  ? project.latest_release!
+                  : null;
                 const st = projectStatusMeta(project.status);
 
                 return (
@@ -368,7 +368,7 @@ function PlayStoreContent({
                             />
                           </a>
                           <div className="min-w-0">
-                            <h2 className="text-base font-bold tight truncate">
+                            <h2 className="text-[15px] leading-[1.25] font-semibold truncate">
                               <a
                                 href={`/projects/${project.slug}`}
                                 className="hover:text-[var(--ap-blue)] transition-colors text-[var(--ap-text)]"
@@ -448,23 +448,22 @@ function PlayStoreContent({
             <div className="mt-10 space-y-10">
               {/* ROW 1: MOST DOWNLOADED */}
               <Reveal>
-                <section aria-label="Tải nhiều nhất" className="pt-7 border-t border-[var(--ap-border)]">
+                <section aria-label="Tải nhiều nhất">
                   <h2 className="text-lg sm:text-xl font-bold tight text-[var(--ap-text)] mb-4">
                     Tải nhiều nhất
                   </h2>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
                     {topDownloaded.map((app) => {
-                      const liveRel =
-                        app.latest_release?.status === 'live' && app.latest_release.r2_key
-                          ? app.latest_release
-                          : null;
+                      const liveRel = isLiveDownloadable(app.latest_release)
+                        ? app.latest_release!
+                        : null;
                       const downloads = app.total_downloads ?? 0;
 
                       return (
                         <div
                           key={app.id}
-                          className="group py-3.5 flex items-center justify-between gap-4 border-b border-[var(--ap-border)] hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors"
+                          className="group py-3 flex items-center justify-between gap-4 hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors"
                         >
                           <a
                             href={`/projects/${app.slug}`}
@@ -478,7 +477,7 @@ function PlayStoreContent({
                               size="md"
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="text-[15px] font-bold tight text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
+                              <div className="text-[15px] leading-[18px] font-medium text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
                                 {app.name}
                               </div>
                               <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1">
@@ -516,12 +515,12 @@ function PlayStoreContent({
 
               {/* ROW 2: TOP RATED */}
               <Reveal>
-                <section aria-label="Đánh giá cao nhất" className="pt-7 border-t border-[var(--ap-border)]">
+                <section aria-label="Đánh giá cao nhất">
                   <h2 className="text-lg sm:text-xl font-bold tight text-[var(--ap-text)] mb-4">
                     Đánh giá cao nhất
                   </h2>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
                     {topRated.map((app) => {
                       const hasReviews = (app.review_count ?? 0) > 0;
                       const avg = app.avg_rating ?? 0;
@@ -529,7 +528,7 @@ function PlayStoreContent({
                       return (
                         <div
                           key={app.id}
-                          className="group py-3.5 flex items-center justify-between gap-4 border-b border-[var(--ap-border)] hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors"
+                          className="group py-3 flex items-center justify-between gap-4 hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors"
                         >
                           <a
                             href={`/projects/${app.slug}`}
@@ -543,7 +542,7 @@ function PlayStoreContent({
                               size="md"
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="text-[15px] font-bold tight text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
+                              <div className="text-[15px] leading-[18px] font-medium text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
                                 {app.name}
                               </div>
                               <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1">

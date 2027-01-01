@@ -1,7 +1,7 @@
 {
   "id": "/admin",
-  "name": "PhoLabs Admin — Quản trị hệ thống",
-  "short_name": "PhoLabs Admin",
+  "name": "PhoLabs Quản trị",
+  "short_name": "PhoLabs Quản trị",
   "description": "Bảng điều khiển quản lý ứng dụng, bản phát hành, người dùng và đánh giá của PhoLabs.",
   "start_url": "/admin",
   "scope": "/admin",

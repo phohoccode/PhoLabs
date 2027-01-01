@@ -19,7 +19,7 @@ type DeviceFilter = 'all' | ReviewDeviceType;
 const DEVICE_FILTERS: { id: DeviceFilter; label: string; icon?: typeof Smartphone }[] = [
   { id: 'all', label: 'Tất cả' },
   { id: 'phone', label: 'Điện thoại', icon: Smartphone },
-  { id: 'desktop', label: 'Desktop', icon: Monitor },
+  { id: 'desktop', label: 'Máy tính', icon: Monitor },
   { id: 'tablet', label: 'Máy tính bảng', icon: Tablet },
 ];
 
@@ -344,7 +344,7 @@ export function AppReviewsSection({
 
               <div className="flex items-center gap-1.5">
                 {(['phone', 'desktop', 'tablet'] as const).map((dev) => {
-                  const label = dev === 'phone' ? 'Điện thoại' : dev === 'desktop' ? 'Desktop' : 'Máy tính bảng';
+                  const label = dev === 'phone' ? 'Điện thoại' : dev === 'desktop' ? 'Máy tính' : 'Máy tính bảng';
                   const active = deviceType === dev;
                   return (
                     <button

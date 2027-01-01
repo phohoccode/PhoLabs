@@ -36,7 +36,7 @@ export function Navbar({ siteName }: NavbarProps) {
               className="px-3 py-1 rounded-full inline-flex items-center gap-1.5 bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-xs"
             >
               <Shield className="w-3.5 h-3.5 text-[var(--ap-blue)]" />
-              <span>Admin</span>
+              <span>Quản trị</span>
             </Link>
           </div>
 

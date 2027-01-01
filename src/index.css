@@ -2,8 +2,8 @@
 @custom-variant dark (&:where(.dark, .dark *, .ap-dark, .ap-dark *));
 
 @theme {
-  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-display: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-sans: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -14,8 +14,8 @@
   --ap-surface: #ffffff;
   --ap-card: #f6f8fa;
   --ap-card-strong: #ffffff;
-  --ap-text: #0b0f17;
-  --ap-muted: #58606e;
+  --ap-text: rgba(0, 0, 0, 0.88);
+  --ap-muted: rgba(0, 0, 0, 0.56);
   --ap-border: rgba(15, 23, 42, 0.08);
   --ap-border-strong: rgba(15, 23, 42, 0.16);
   --ap-nav: rgba(255, 255, 255, 0.88);
@@ -80,18 +80,22 @@ body {
 
 h1,
 h2,
-h3,
-h4,
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.018em;
+}
+
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.006em;
 }
 
 button,
 nav a,
 aside a,
 .tabular {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
 }
 
 .tabular {
@@ -99,7 +103,7 @@ aside a,
 }
 
 .tight {
-  letter-spacing: -0.02em;
+  letter-spacing: -0.012em;
 }
 
 .glass-bar {

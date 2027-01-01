@@ -1,4 +1,15 @@
-import type { Platform, ProjectStatus, ReleaseStatus } from './types';
+import type { Platform, ProjectStatus, Release, ReleaseStatus } from './types';
+
+export function hasDownloadSource(rel?: Pick<Release, 'r2_key' | 'external_url'> | null): boolean {
+  if (!rel) return false;
+  return Boolean(rel.r2_key?.trim() || rel.external_url?.trim());
+}
+
+export function isLiveDownloadable(
+  rel?: Pick<Release, 'status' | 'r2_key' | 'external_url'> | null
+): boolean {
+  return Boolean(rel && rel.status === 'live' && hasDownloadSource(rel));
+}
 
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '—';
@@ -32,7 +43,7 @@ export function platformLabel(platform: Platform | string): string {
     android: 'Android',
     web: 'Web',
     cli: 'CLI',
-    lib: 'Library',
+    lib: 'Thư viện',
   };
   return map[platform] ?? platform;
 }
@@ -46,7 +57,7 @@ export function projectStatusMeta(status: ProjectStatus | string): {
     case 'live':
       return { label: 'Miễn phí', bg: 'var(--ap-green-bg)', color: 'var(--ap-green)' };
     case 'beta':
-      return { label: 'Beta', bg: 'var(--ap-amber-bg)', color: 'var(--ap-amber)' };
+      return { label: 'Thử nghiệm', bg: 'var(--ap-amber-bg)', color: 'var(--ap-amber)' };
     case 'plan':
       return { label: 'Sắp ra mắt', bg: 'var(--ap-amber-bg)', color: 'var(--ap-amber)' };
     case 'draft':

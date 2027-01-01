@@ -46,7 +46,7 @@ const SIDEBAR_PLATFORMS: { id: StoreNavKey; label: string; icon: typeof Smartpho
 const MOBILE_TABS: { id: StoreNavKey; label: string; icon: typeof Compass }[] = [
   { id: 'discover', label: 'Khám phá', icon: Compass },
   { id: 'ios', label: 'iOS', icon: Smartphone },
-  { id: 'macos', label: 'Mac & PC', icon: Laptop },
+  { id: 'macos', label: 'Máy tính', icon: Laptop },
   { id: 'updates', label: 'Cập nhật', icon: RefreshCw },
 ];
 
@@ -80,7 +80,7 @@ export function StoreShell({
 
   const copyAltStore = () => {
     navigator.clipboard?.writeText(altStoreSourceUrl).catch(() => {});
-    showToast('Đã sao chép AltStore Source', altStoreSourceUrl);
+    showToast('Đã sao chép nguồn AltStore', altStoreSourceUrl);
   };
 
   return (
@@ -171,7 +171,7 @@ export function StoreShell({
             onClick={copyAltStore}
             className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] font-semibold cursor-pointer text-[var(--ap-text)] hover:bg-[var(--ap-card-strong)] transition-colors"
           >
-            <span className="truncate">AltStore Source</span>
+            <span className="truncate">Nguồn AltStore</span>
             <Copy className="w-3.5 h-3.5 shrink-0 text-[var(--ap-blue)]" />
           </button>
 
@@ -242,10 +242,10 @@ export function StoreShell({
                 </a>
               ) : null}
               <a href="/source.json" className="hover:opacity-80 transition-opacity">
-                AltStore Source
+                Nguồn AltStore
               </a>
               <a href="/sitemap.xml" className="hover:opacity-80 transition-opacity">
-                Sitemap
+                Sơ đồ trang
               </a>
             </div>
           </div>

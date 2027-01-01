@@ -7,8 +7,18 @@ import {
   type ReleaseWithProjectRow,
   serializeProject,
 } from '../lib/db';
-import { isSafeR2Key } from '../lib/validation';
+import { isSafeR2Key, isValidHttpUrl } from '../lib/validation';
 import { logError } from '../lib/logger';
+
+function applyR2HttpMetadata(headers: Headers, object: R2Object) {
+  const meta = object.httpMetadata;
+  if (!meta) return;
+  if (meta.contentType) headers.set('Content-Type', meta.contentType);
+  if (meta.contentLanguage) headers.set('Content-Language', meta.contentLanguage);
+  if (meta.contentDisposition) headers.set('Content-Disposition', meta.contentDisposition);
+  if (meta.contentEncoding) headers.set('Content-Encoding', meta.contentEncoding);
+  if (meta.cacheControl) headers.set('Cache-Control', meta.cacheControl);
+}
 
 export const publicRoutes = new Hono<{ Bindings: Env }>();
 
@@ -146,7 +156,7 @@ publicRoutes.get('/releases', async (c) => {
 publicRoutes.get('/download/:releaseId', async (c) => {
   const id = Number(c.req.param('releaseId'));
   if (!Number.isInteger(id) || id <= 0) {
-    return c.json({ error: 'Release ID không hợp lệ.' }, 400);
+    return c.json({ error: 'Mã bản phát hành không hợp lệ.' }, 400);
   }
 
   const release = await c.env.DB.prepare(
@@ -158,19 +168,27 @@ publicRoutes.get('/download/:releaseId', async (c) => {
     .bind(id)
     .first<ReleaseRow>();
 
-  if (!release || !release.r2_key || !isSafeR2Key(release.r2_key)) {
+  const hasR2 = Boolean(release && release.r2_key && isSafeR2Key(release.r2_key));
+  const hasExternal = Boolean(release && isValidHttpUrl(release.external_url));
+
+  if (!release || (!hasR2 && !hasExternal)) {
     return c.json({ error: 'Bản phát hành chưa sẵn sàng để tải xuống.' }, 404);
   }
 
   const settings = await getSiteSettings(c.env.DB);
 
-  // Increment download counter asynchronously without blocking the stream
+  // Increment download counter asynchronously without blocking the stream/redirect
   c.executionCtx.waitUntil(
     c.env.DB.prepare('UPDATE releases SET download_count = download_count + 1 WHERE id = ?')
       .bind(release.id)
       .run()
       .catch((err) => logError('download_counter_update_failed', err, { releaseId: release.id }))
   );
+
+  // External link release (e.g., GitHub Releases / direct URL) -> tracked 302 redirect
+  if (!hasR2 && hasExternal && release.external_url) {
+    return c.redirect(release.external_url.trim(), 302);
+  }
 
   // Optional redirect to custom public R2 domain if configured
   const customDomain = settings.r2_public_domain.trim();
@@ -190,7 +208,7 @@ publicRoutes.get('/download/:releaseId', async (c) => {
   }
 
   const headers = new Headers();
-  object.writeHttpMetadata(headers);
+  applyR2HttpMetadata(headers, object);
   headers.set('ETag', object.httpEtag);
   headers.set('Content-Length', String(object.size));
   headers.set('Content-Type', headers.get('Content-Type') || 'application/octet-stream');
@@ -206,12 +224,12 @@ publicRoutes.get('/media/*', async (c) => {
   const fullPath = new URL(c.req.url).pathname;
   const key = decodeURIComponent(fullPath.replace(/^\/api\/media\//, ''));
   if (!key || !key.startsWith('media/') || !isSafeR2Key(key)) {
-    return c.json({ error: 'Invalid media key' }, 400);
+    return c.json({ error: 'Đường dẫn hình ảnh không hợp lệ.' }, 400);
   }
 
   const object = await c.env.RELEASES_BUCKET.get(key);
   if (!object) {
-    return c.json({ error: 'Media not found' }, 404);
+    return c.json({ error: 'Không tìm thấy hình ảnh.' }, 404);
   }
 
   const ifNoneMatch = c.req.header('if-none-match');
@@ -220,7 +238,7 @@ publicRoutes.get('/media/*', async (c) => {
   }
 
   const headers = new Headers();
-  object.writeHttpMetadata(headers);
+  applyR2HttpMetadata(headers, object);
   headers.set('ETag', object.httpEtag);
   headers.set('Content-Length', String(object.size));
   headers.set('Cache-Control', 'public, max-age=31536000, immutable');

@@ -208,7 +208,7 @@ export function AdminLayout() {
 
       {/* Bottom Utility & Account */}
       <div className="pt-3 mt-3 border-t border-[var(--ap-border)] space-y-1.5">
-        <PwaInstallButton label="Cài PhoLabs Admin" />
+        <PwaInstallButton label="Cài PhoLabs Quản trị" />
 
         <a
           href="/"

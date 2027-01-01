@@ -50,6 +50,7 @@ export interface ReleaseRow {
   status: string;
   is_latest: number;
   r2_key: string;
+  external_url?: string;
   file_name: string;
   file_size_bytes: number;
   sha256: string;

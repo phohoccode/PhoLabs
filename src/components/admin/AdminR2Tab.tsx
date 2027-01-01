@@ -69,7 +69,7 @@ export function AdminR2Tab() {
                     className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
                     style={{ background: 'var(--ap-amber-bg)', color: 'var(--ap-amber)' }}
                   >
-                    {folder.orphanCount} mồ côi
+                    {folder.orphanCount} không dùng
                   </span>
                 ) : null}
               </div>
@@ -102,7 +102,7 @@ export function AdminR2Tab() {
                 icon={<AlertTriangle />}
                 onClick={() => setConfirmKeys(orphanKeys)}
               >
-                Dọn {orphanKeys.length} file mồ côi ({formatBytes(data?.orphanBytes ?? 0)})
+                Dọn {orphanKeys.length} tệp không dùng ({formatBytes(data?.orphanBytes ?? 0)})
               </UiButton>
             ) : null}
           </div>
@@ -136,7 +136,7 @@ export function AdminR2Tab() {
                           className="px-2.5 py-0.5 rounded-full font-semibold"
                           style={{ background: 'var(--ap-amber-bg)', color: 'var(--ap-amber)' }}
                         >
-                          Mồ côi
+                          Không dùng
                         </span>
                       ) : (
                         <span

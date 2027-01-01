@@ -35,7 +35,7 @@ export function AdminOverviewTab() {
           </div>
           <div className="text-2xl sm:text-3xl font-bold tabular mt-1">
             {stats.totalProjects}{' '}
-            <span className="text-sm font-medium text-[var(--ap-muted)]">app</span>
+            <span className="text-sm font-medium text-[var(--ap-muted)]">ứng dụng</span>
           </div>
           <div className="text-xs text-[var(--ap-muted)] mt-0.5">
             {stats.liveProjects} đang phát hành • {stats.totalReleases} phiên bản
