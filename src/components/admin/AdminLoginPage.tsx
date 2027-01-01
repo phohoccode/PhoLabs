@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   BarChart3,
-  Eye,
-  EyeOff,
   Layers,
   Lock,
   Moon,
@@ -14,6 +12,7 @@ import {
 } from 'lucide-react';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
+import { UiPasswordInput } from '@/components/ui/UiPasswordInput';
 import { PhoLabsLogo } from '@/components/PhoLabsLogo';
 import { api, ApiError } from '@/lib/api';
 import { useTheme } from '@/context/ThemeContext';
@@ -44,7 +43,6 @@ export function AdminLoginPage() {
   const [siteName, setSiteName] = useState('PhoLabs');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -224,9 +222,8 @@ export function AdminLoginPage() {
                   <label htmlFor="loginPass" className="block font-semibold mb-1.5 text-[var(--ap-text)]">
                     Mật khẩu
                   </label>
-                  <UiInput
+                  <UiPasswordInput
                     id="loginPass"
-                    type={showPassword ? 'text' : 'password'}
                     size="lg"
                     required
                     autoComplete="current-password"
@@ -234,17 +231,6 @@ export function AdminLoginPage() {
                     value={password}
                     onValueChange={setPassword}
                     start={<Lock />}
-                    clearable={false}
-                    end={
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                        className="p-1 cursor-pointer opacity-75 hover:opacity-100"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    }
                   />
                 </div>
 

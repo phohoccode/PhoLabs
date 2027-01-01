@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Check, Code2 } from 'lucide-react';
 import { UiInput } from '@/components/ui/UiInput';
+import { UiColorPicker } from '@/components/ui/UiColorPicker';
+import { UiSlider } from '@/components/ui/UiSlider';
 
 interface GradientPreset {
   name: string;
@@ -108,38 +110,29 @@ export function GradientPicker({ value, onChange }: GradientPickerProps) {
 
       {/* Custom 2-Color Picker + Angle Slider */}
       <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--ap-border)]">
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ap-muted)] cursor-pointer">
-          <span>Màu 1</span>
-          <input
-            type="color"
-            value={parsed.start}
-            onChange={(e) => updateCustom(parsed.angle, e.target.value, parsed.end)}
-            className="w-7 h-7 rounded-md border border-[var(--ap-border)] bg-transparent cursor-pointer p-0.5"
-          />
-        </label>
+        <UiColorPicker
+          label="Màu 1"
+          value={parsed.start}
+          onValueChange={(nextColor) => updateCustom(parsed.angle, nextColor, parsed.end)}
+        />
 
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ap-muted)] cursor-pointer">
-          <span>Màu 2</span>
-          <input
-            type="color"
-            value={parsed.end}
-            onChange={(e) => updateCustom(parsed.angle, parsed.start, e.target.value)}
-            className="w-7 h-7 rounded-md border border-[var(--ap-border)] bg-transparent cursor-pointer p-0.5"
-          />
-        </label>
+        <UiColorPicker
+          label="Màu 2"
+          value={parsed.end}
+          onValueChange={(nextColor) => updateCustom(parsed.angle, parsed.start, nextColor)}
+        />
 
-        <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+        <div className="flex items-center gap-2.5 flex-1 min-w-[150px]">
           <span className="text-xs font-medium text-[var(--ap-muted)] shrink-0">
             Góc <span className="tabular font-semibold text-[var(--ap-text)]">{parsed.angle}°</span>
           </span>
-          <input
-            type="range"
+          <UiSlider
+            aria-label="Góc chuyển sắc"
             min={0}
             max={360}
             step={5}
             value={parsed.angle}
-            onChange={(e) => updateCustom(Number(e.target.value), parsed.start, parsed.end)}
-            className="w-full accent-[#0071E3] cursor-pointer"
+            onValueChange={(angle) => updateCustom(angle, parsed.start, parsed.end)}
           />
         </div>
       </div>

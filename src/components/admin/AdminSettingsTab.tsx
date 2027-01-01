@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { Save } from 'lucide-react';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
+import { UiTextarea } from '@/components/ui/UiTextarea';
 import { api, ApiError } from '@/lib/api';
 import type { SiteSettings } from '@/lib/types';
 import { useToast } from '@/context/ToastContext';
@@ -84,11 +85,10 @@ export function AdminSettingsTab() {
 
       <div>
         <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Mô tả ngắn</label>
-        <textarea
+        <UiTextarea
           rows={3}
           value={settings.hero_subtitle}
-          onChange={(e) => setSettings({ ...settings, hero_subtitle: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
+          onValueChange={(v) => setSettings({ ...settings, hero_subtitle: v })}
         />
       </div>
 

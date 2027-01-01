@@ -17,8 +17,14 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
+import {
+  FileInput,
+  FileInputDropzone,
+  FileInputTrigger,
+} from '@ui-sdk/react/file-input';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
+import { UiTextarea } from '@/components/ui/UiTextarea';
 import { UiSelect } from '@/components/ui/UiSelect';
 import { UiAlertDialog, UiDialog } from '@/components/ui/UiDialog';
 import { UiCheckbox, UiSwitch } from '@/components/ui/UiControls';
@@ -107,7 +113,6 @@ export function AdminProjectsTab() {
   const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
   const [uploadingMedia, setUploadingMedia] = useState<'icon' | 'cover' | 'screenshot' | null>(null);
   const [uploadStatusText, setUploadStatusText] = useState('');
-  const [dragOverZone, setDragOverZone] = useState<'icon' | 'cover' | 'screenshot' | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
@@ -276,33 +281,6 @@ export function AdminProjectsTab() {
     } finally {
       setUploadingMedia(null);
       setUploadStatusText('');
-    }
-  };
-
-  const handleZoneDragOver = (e: DragEvent, zone: 'icon' | 'cover' | 'screenshot') => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (dragOverZone !== zone) setDragOverZone(zone);
-  };
-
-  const handleZoneDragLeave = (e: DragEvent, zone: 'icon' | 'cover' | 'screenshot') => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null) && dragOverZone === zone) {
-      setDragOverZone(null);
-    }
-  };
-
-  const handleZoneDrop = (e: DragEvent, zone: 'icon' | 'cover' | 'screenshot') => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragOverZone(null);
-    const files = e.dataTransfer.files;
-    if (!files || files.length === 0) return;
-    if (zone === 'screenshot') {
-      void handleScreenshotsUpload(files);
-    } else {
-      void handleMediaUpload(files[0], zone);
     }
   };
 
@@ -653,12 +631,11 @@ export function AdminProjectsTab() {
 
               <div>
                 <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Mô tả ngắn *</label>
-                <textarea
+                <UiTextarea
                   required
                   rows={2}
                   value={form.tagline}
-                  onChange={(e) => setForm((prev) => ({ ...prev, tagline: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
+                  onValueChange={(val) => setForm((prev) => ({ ...prev, tagline: val }))}
                 />
               </div>
 
@@ -713,152 +690,116 @@ export function AdminProjectsTab() {
                 onChange={(val) => setForm((prev) => ({ ...prev, accent_gradient: val }))}
               />
 
-              {/* Media Uploads with Full Drag & Drop Support */}
+              {/* Media Uploads with @ui-sdk FileInput Drag & Drop Support */}
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* Icon Dropzone */}
-                  <div
-                    onDragEnter={(e) => handleZoneDragOver(e, 'icon')}
-                    onDragOver={(e) => handleZoneDragOver(e, 'icon')}
-                    onDragLeave={(e) => handleZoneDragLeave(e, 'icon')}
-                    onDrop={(e) => handleZoneDrop(e, 'icon')}
-                    className={`rounded-xl p-3.5 border transition-colors ${
-                      dragOverZone === 'icon'
-                        ? 'border-dashed border-[var(--ap-blue)] bg-[var(--ap-blue-soft)]'
-                        : 'border-[var(--ap-border)] bg-[var(--ap-card)]'
-                    }`}
+                  <FileInput
+                    accept="image/*"
+                    value={[]}
+                    onValueChange={(files) => {
+                      if (files[0]) void handleMediaUpload(files[0], 'icon');
+                    }}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-semibold">Biểu tượng ứng dụng</span>
-                      {form.icon_key ? (
-                        <button
-                          type="button"
-                          onClick={() => setForm((p) => ({ ...p, icon_key: '', icon_url: '' }))}
-                          className="text-xs cursor-pointer text-[var(--ap-red)]"
-                        >
-                          Gỡ ảnh
-                        </button>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {form.icon_url ? (
-                        <img src={form.icon_url} alt="icon" className="app-squircle w-12 h-12 object-cover shrink-0" />
-                      ) : (
-                        <div className="app-squircle w-12 h-12 flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)] shrink-0">
-                          <ImagePlus className="w-5 h-5" />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <label className="inline-flex px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
-                          {uploadingMedia === 'icon' ? uploadStatusText || 'Đang tải…' : 'Chọn biểu tượng'}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              void handleMediaUpload(e.target.files?.[0], 'icon');
-                              e.target.value = '';
-                            }}
-                          />
-                        </label>
-                        <div className="text-[11px] text-[var(--ap-muted)]">
-                          {dragOverZone === 'icon' ? 'Thả biểu tượng vào đây' : 'Hoặc kéo thả ảnh vào khung này'}
+                    <FileInputDropzone className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)] transition-colors data-[dragging]:border-dashed data-[dragging]:border-[var(--ap-blue)] data-[dragging]:bg-[var(--ap-blue-soft)]">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-semibold">Biểu tượng ứng dụng</span>
+                        {form.icon_key ? (
+                          <button
+                            type="button"
+                            onClick={() => setForm((p) => ({ ...p, icon_key: '', icon_url: '' }))}
+                            className="text-xs cursor-pointer text-[var(--ap-red)]"
+                          >
+                            Gỡ ảnh
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {form.icon_url ? (
+                          <img src={form.icon_url} alt="icon" className="app-squircle w-12 h-12 object-cover shrink-0" />
+                        ) : (
+                          <div className="app-squircle w-12 h-12 flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)] shrink-0">
+                            <ImagePlus className="w-5 h-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <FileInputTrigger className="inline-flex px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
+                            {uploadingMedia === 'icon' ? uploadStatusText || 'Đang tải…' : 'Chọn biểu tượng'}
+                          </FileInputTrigger>
+                          <div className="text-[11px] text-[var(--ap-muted)]">
+                            Hoặc kéo thả ảnh vào khung này
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </div>
+                    </FileInputDropzone>
+                  </FileInput>
 
                   {/* Cover 16:9 Dropzone */}
-                  <div
-                    onDragEnter={(e) => handleZoneDragOver(e, 'cover')}
-                    onDragOver={(e) => handleZoneDragOver(e, 'cover')}
-                    onDragLeave={(e) => handleZoneDragLeave(e, 'cover')}
-                    onDrop={(e) => handleZoneDrop(e, 'cover')}
-                    className={`rounded-xl p-3.5 border transition-colors ${
-                      dragOverZone === 'cover'
-                        ? 'border-dashed border-[var(--ap-blue)] bg-[var(--ap-blue-soft)]'
-                        : 'border-[var(--ap-border)] bg-[var(--ap-card)]'
-                    }`}
+                  <FileInput
+                    accept="image/*"
+                    value={[]}
+                    onValueChange={(files) => {
+                      if (files[0]) void handleMediaUpload(files[0], 'cover');
+                    }}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-semibold">Ảnh bìa 16:9</span>
-                      {form.cover_key ? (
-                        <button
-                          type="button"
-                          onClick={() => setForm((p) => ({ ...p, cover_key: '', cover_url: '' }))}
-                          className="text-xs cursor-pointer text-[var(--ap-red)]"
-                        >
-                          Gỡ ảnh
-                        </button>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {form.cover_url ? (
-                        <img src={form.cover_url} alt="cover" className="w-16 h-12 rounded-xl object-cover shrink-0" />
-                      ) : (
-                        <div className="w-16 h-12 rounded-xl flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)] shrink-0">
-                          <ImagePlus className="w-5 h-5" />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <label className="inline-flex px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
-                          {uploadingMedia === 'cover' ? uploadStatusText || 'Đang tải…' : 'Chọn ảnh bìa'}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              void handleMediaUpload(e.target.files?.[0], 'cover');
-                              e.target.value = '';
-                            }}
-                          />
-                        </label>
-                        <div className="text-[11px] text-[var(--ap-muted)]">
-                          {dragOverZone === 'cover' ? 'Thả ảnh bìa vào đây' : 'Hoặc kéo thả ảnh vào khung này'}
+                    <FileInputDropzone className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)] transition-colors data-[dragging]:border-dashed data-[dragging]:border-[var(--ap-blue)] data-[dragging]:bg-[var(--ap-blue-soft)]">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-semibold">Ảnh bìa 16:9</span>
+                        {form.cover_key ? (
+                          <button
+                            type="button"
+                            onClick={() => setForm((p) => ({ ...p, cover_key: '', cover_url: '' }))}
+                            className="text-xs cursor-pointer text-[var(--ap-red)]"
+                          >
+                            Gỡ ảnh
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {form.cover_url ? (
+                          <img src={form.cover_url} alt="cover" className="w-16 h-12 rounded-xl object-cover shrink-0" />
+                        ) : (
+                          <div className="w-16 h-12 rounded-xl flex items-center justify-center bg-[var(--ap-card-strong)] text-[var(--ap-muted)] shrink-0">
+                            <ImagePlus className="w-5 h-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <FileInputTrigger className="inline-flex px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
+                            {uploadingMedia === 'cover' ? uploadStatusText || 'Đang tải…' : 'Chọn ảnh bìa'}
+                          </FileInputTrigger>
+                          <div className="text-[11px] text-[var(--ap-muted)]">
+                            Hoặc kéo thả ảnh vào khung này
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </div>
+                    </FileInputDropzone>
+                  </FileInput>
                 </div>
 
                 {/* Multi-Screenshot Gallery Dropzone */}
-                <div
-                  onDragEnter={(e) => handleZoneDragOver(e, 'screenshot')}
-                  onDragOver={(e) => handleZoneDragOver(e, 'screenshot')}
-                  onDragLeave={(e) => handleZoneDragLeave(e, 'screenshot')}
-                  onDrop={(e) => handleZoneDrop(e, 'screenshot')}
-                  className={`rounded-xl p-3.5 border transition-colors space-y-3 ${
-                    dragOverZone === 'screenshot'
-                      ? 'border-dashed border-[var(--ap-blue)] bg-[var(--ap-blue-soft)]'
-                      : 'border-[var(--ap-border)] bg-[var(--ap-card)]'
-                  }`}
+                <FileInput
+                  accept="image/*"
+                  multiple
+                  value={[]}
+                  onValueChange={(files) => {
+                    if (files.length > 0) void handleScreenshotsUpload(files);
+                  }}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-semibold">Bộ sưu tập ảnh giao diện ({form.screenshot_keys.length}/12)</span>
-                      <p className="text-xs text-[var(--ap-muted)] mt-0.5">
-                        {dragOverZone === 'screenshot'
-                          ? 'Thả các ảnh giao diện vào đây để tải lên ngay'
-                          : 'Kéo thả nhiều ảnh vào đây hoặc bấm nút để chọn cùng lúc.'}
-                      </p>
+                  <FileInputDropzone className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)] transition-colors space-y-3 data-[dragging]:border-dashed data-[dragging]:border-[var(--ap-blue)] data-[dragging]:bg-[var(--ap-blue-soft)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold">Bộ sưu tập ảnh giao diện ({form.screenshot_keys.length}/12)</span>
+                        <p className="text-xs text-[var(--ap-muted)] mt-0.5">
+                          Kéo thả nhiều ảnh vào đây hoặc bấm nút để chọn cùng lúc.
+                        </p>
+                      </div>
+                      <FileInputTrigger className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
+                        <UploadCloud className="w-3.5 h-3.5 text-[var(--ap-blue)]" />
+                        <span>
+                          {uploadingMedia === 'screenshot' ? uploadStatusText || 'Đang tải…' : 'Thêm nhiều ảnh'}
+                        </span>
+                      </FileInputTrigger>
                     </div>
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] hover:border-[var(--ap-border-strong)] transition-colors">
-                      <UploadCloud className="w-3.5 h-3.5 text-[var(--ap-blue)]" />
-                      <span>
-                        {uploadingMedia === 'screenshot' ? uploadStatusText || 'Đang tải…' : 'Thêm nhiều ảnh'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => {
-                          void handleScreenshotsUpload(e.target.files);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
-                  </div>
 
                   {form.screenshot_urls.length > 0 ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -902,7 +843,8 @@ export function AdminProjectsTab() {
                       ))}
                     </div>
                   ) : null}
-                </div>
+                  </FileInputDropzone>
+                </FileInput>
               </div>
 
               {/* Quick link to manage download files / GitHub releases */}
@@ -946,12 +888,12 @@ export function AdminProjectsTab() {
                 <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
                   Mô tả chi tiết
                 </label>
-                <textarea
+                <UiTextarea
                   rows={8}
                   value={form.description_md}
-                  onChange={(e) => setForm((prev) => ({ ...prev, description_md: e.target.value }))}
+                  onValueChange={(val) => setForm((prev) => ({ ...prev, description_md: val }))}
                   placeholder="## Tổng quan..."
-                  className="w-full px-3 py-2.5 rounded-xl font-mono text-[13px] outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
+                  className="font-mono text-[13px]"
                 />
               </div>
             </form>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   Check,
@@ -14,8 +14,14 @@ import {
   Trash2,
   UploadCloud,
 } from 'lucide-react';
+import {
+  FileInput,
+  FileInputDropzone,
+  FileInputTrigger,
+} from '@ui-sdk/react/file-input';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
+import { UiTextarea } from '@/components/ui/UiTextarea';
 import { UiSelect } from '@/components/ui/UiSelect';
 import { UiAlertDialog, UiDialog } from '@/components/ui/UiDialog';
 import { UiSwitch } from '@/components/ui/UiControls';
@@ -100,7 +106,6 @@ export function AdminReleasesTab() {
 
   // Upload file state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [draggingFile, setDraggingFile] = useState(false);
 
   // External link & GitHub fetch state
   const [externalUrl, setExternalUrl] = useState('');
@@ -410,13 +415,6 @@ export function AdminReleasesTab() {
     showToast('Đã sao chép liên kết tải trực tiếp', link);
   };
 
-  const handleFileDrop = (e: DragEvent<HTMLLabelElement>) => {
-    e.preventDefault();
-    setDraggingFile(false);
-    const f = e.dataTransfer.files?.[0];
-    if (f) setSelectedFile(f);
-  };
-
   return (
     <div>
       <div className="rounded-xl overflow-hidden border border-[var(--ap-border)] bg-[var(--ap-bg)]">
@@ -715,47 +713,31 @@ export function AdminReleasesTab() {
           </div>
 
           {sourceMode === 'upload' ? (
-            <label
-              onDragEnter={(e) => {
-                e.preventDefault();
-                setDraggingFile(true);
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (!draggingFile) setDraggingFile(true);
-              }}
-              onDragLeave={(e) => {
-                e.preventDefault();
-                if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-                setDraggingFile(false);
-              }}
-              onDrop={handleFileDrop}
-              className={`block rounded-2xl p-5 text-center border-2 border-dashed cursor-pointer transition-colors ${
-                draggingFile
-                  ? 'border-[var(--ap-blue)] bg-[var(--ap-blue-soft)]'
-                  : 'border-[var(--ap-border-strong)] bg-[var(--ap-card)] hover:border-[var(--ap-blue)]'
-              }`}
+            <FileInput
+              maxFiles={1}
+              value={selectedFile ? [selectedFile] : []}
+              onValueChange={(files) => setSelectedFile(files[0] ?? null)}
             >
-              <input
-                type="file"
-                className="hidden"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-              />
-              <UploadCloud className="w-6 h-6 mx-auto mb-2 text-[var(--ap-blue)]" />
-              {selectedFile ? (
-                <div className="space-y-1">
-                  <div className="font-semibold">{selectedFile.name}</div>
-                  <div className="tabular text-xs text-[var(--ap-muted)]">
-                    {formatBytes(selectedFile.size)}
-                    {selectedFile.size >= MULTIPART_THRESHOLD_BYTES ? ' • Tải tệp dung lượng lớn' : ''}
+              <FileInputDropzone className="flex flex-col items-center gap-2 rounded-2xl p-5 text-center border-2 border-dashed border-[var(--ap-border-strong)] bg-[var(--ap-card)] transition-colors hover:border-[var(--ap-blue)] data-[dragging]:border-[var(--ap-blue)] data-[dragging]:bg-[var(--ap-blue-soft)]">
+                <UploadCloud className="w-6 h-6 text-[var(--ap-blue)]" aria-hidden="true" />
+                {selectedFile ? (
+                  <div className="space-y-1">
+                    <div className="font-semibold">{selectedFile.name}</div>
+                    <div className="tabular text-xs text-[var(--ap-muted)]">
+                      {formatBytes(selectedFile.size)}
+                      {selectedFile.size >= MULTIPART_THRESHOLD_BYTES ? ' • Tải tệp dung lượng lớn' : ''}
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className="text-[var(--ap-muted)] text-[13px]">
-                  Kéo thả hoặc bấm để chọn tệp <code className="font-mono">.ipa / .zip / .dmg / .exe / .apk</code>
-                </div>
-              )}
-            </label>
+                ) : (
+                  <div className="text-[var(--ap-muted)] text-[13px]">
+                    Kéo thả hoặc chọn tệp <code className="font-mono">.ipa / .zip / .dmg / .exe / .apk</code>
+                  </div>
+                )}
+                <FileInputTrigger className="mt-1 inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer border border-[var(--ap-border)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] hover:border-[var(--ap-border-strong)] transition-colors">
+                  {selectedFile ? 'Đổi tệp khác' : 'Chọn tệp từ máy'}
+                </FileInputTrigger>
+              </FileInputDropzone>
+            </FileInput>
           ) : (
             <div className="space-y-3 rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
               {githubAssets.length > 1 ? (
@@ -833,12 +815,11 @@ export function AdminReleasesTab() {
             <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
               Ghi chú phát hành
             </label>
-            <textarea
+            <UiTextarea
               rows={3}
               value={changelogMd}
-              onChange={(e) => setChangelogMd(e.target.value)}
+              onValueChange={setChangelogMd}
               placeholder="- Cải thiện hiệu năng..."
-              className="w-full px-3 py-2 rounded-xl outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
             />
           </div>
 
@@ -922,11 +903,10 @@ export function AdminReleasesTab() {
 
           <div>
             <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Ghi chú cập nhật</label>
-            <textarea
+            <UiTextarea
               rows={4}
               value={editChangelog}
-              onChange={(e) => setEditChangelog(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl outline-none border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] focus:border-[#0071E3]"
+              onValueChange={setEditChangelog}
             />
           </div>
         </form>

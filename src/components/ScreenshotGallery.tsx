@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from '@ui-sdk/react/dialog';
 import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
 import type { Project } from '@/lib/types';
 import { AppPreview16x9 } from '@/components/AppPreview16x9';
@@ -50,18 +56,13 @@ export function ScreenshotGallery({ project }: ScreenshotGalleryProps) {
 
   useEffect(() => {
     if (lightboxIdx === null) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxIdx(null);
       if (e.key === 'ArrowRight') setLightboxIdx((i) => (i === null ? null : (i + 1) % images.length));
       if (e.key === 'ArrowLeft')
         setLightboxIdx((i) => (i === null ? null : (i - 1 + images.length) % images.length));
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [lightboxIdx, images.length]);
@@ -83,35 +84,37 @@ export function ScreenshotGallery({ project }: ScreenshotGalleryProps) {
     );
   }
 
-  const lightboxModal =
-    lightboxIdx !== null && images[lightboxIdx] && typeof document !== 'undefined'
-      ? createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Xem ảnh phóng to"
-            className="animate-dialog-backdrop fixed inset-0 z-[120] bg-black/90 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6"
-            onClick={() => setLightboxIdx(null)}
-          >
+  const lightboxModal = (
+    <Dialog
+      open={lightboxIdx !== null}
+      onOpenChange={(open) => {
+        if (!open) setLightboxIdx(null);
+      }}
+    >
+      <DialogBackdrop className="animate-dialog-backdrop fixed inset-0 z-[120] bg-black/90 backdrop-blur-md" />
+      <DialogContent
+        className="animate-fade-in fixed inset-0 z-[120] m-0 w-screen h-[100dvh] max-w-none max-h-none bg-transparent flex flex-col justify-between p-4 sm:p-6 outline-none"
+        onClick={() => setLightboxIdx(null)}
+      >
+        {lightboxIdx !== null && images[lightboxIdx] ? (
+          <>
             {/* Top bar */}
             <div
               className="shrink-0 flex items-center justify-between gap-4 text-white/90"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-sm font-semibold truncate">{project.name}</span>
+                <DialogTitle className="text-sm font-semibold truncate">{project.name}</DialogTitle>
                 <span className="text-xs font-semibold tabular px-2.5 py-0.5 rounded-full bg-white/12 text-white/80">
                   {lightboxIdx + 1} / {images.length}
                 </span>
               </div>
-              <button
-                type="button"
+              <DialogClose
                 aria-label="Đóng xem ảnh"
-                onClick={() => setLightboxIdx(null)}
                 className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
                 <X className="w-5 h-5" />
-              </button>
+              </DialogClose>
             </div>
 
             {/* Center Image Stage */}
@@ -188,10 +191,11 @@ export function ScreenshotGallery({ project }: ScreenshotGalleryProps) {
             ) : (
               <div className="shrink-0 h-2" />
             )}
-          </div>,
-          document.body
-        )
-      : null;
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
 
   return (
     <section aria-label="Ảnh giao diện ứng dụng" className="relative">

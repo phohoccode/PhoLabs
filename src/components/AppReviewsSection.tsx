@@ -6,6 +6,9 @@ import { useUserAuth } from '@/context/UserAuthContext';
 import { useToast } from '@/context/ToastContext';
 import { GoogleGIcon } from '@/components/GoogleAuthButton';
 import { UiButton } from '@/components/ui/UiButton';
+import { UiRating } from '@/components/ui/UiRating';
+import { UiTabs } from '@/components/ui/UiTabs';
+import { UiTextarea } from '@/components/ui/UiTextarea';
 
 interface AppReviewsSectionProps {
   projectSlug: string;
@@ -60,8 +63,6 @@ export function AppReviewsSection({
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [rating, setRating] = useState(5);
-  const [hoverRating, setHoverRating] = useState(0);
-  const [popStar, setPopStar] = useState(0);
   const [deviceType, setDeviceType] = useState<ReviewDeviceType>(defaultDevice);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -308,68 +309,33 @@ export function AppReviewsSection({
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 animate-fade-in">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5">
-                {[1, 2, 3, 4, 5].map((star) => {
-                  const filled = star <= (hoverRating || rating);
-                  return (
-                    <button
-                      key={star}
-                      type="button"
-                      aria-label={`Chọn ${star} sao`}
-                      onMouseEnter={() => setHoverRating(star)}
-                      onMouseLeave={() => setHoverRating(0)}
-                      onClick={() => {
-                        setRating(star);
-                        setPopStar(star);
-                        window.setTimeout(() => setPopStar(0), 280);
-                      }}
-                      className={`p-1 cursor-pointer transition-transform hover:scale-110 ${
-                        popStar === star ? 'animate-star-pop' : ''
-                      }`}
-                    >
-                      <Star
-                        className={`w-7 h-7 transition-colors ${
-                          filled
-                            ? 'fill-[var(--ap-blue)] text-[var(--ap-blue)]'
-                            : 'text-[var(--ap-border-strong)]'
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-                <span className="ml-2 text-sm font-bold tabular text-[var(--ap-text)]">
+              <div className="flex items-center gap-2">
+                <UiRating value={rating} onValueChange={setRating} />
+                <span className="text-sm font-bold tabular text-[var(--ap-text)]">
                   {rating} / 5 sao
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {(['phone', 'desktop', 'tablet'] as const).map((dev) => {
-                  const label = dev === 'phone' ? 'Điện thoại' : dev === 'desktop' ? 'Máy tính' : 'Máy tính bảng';
-                  const active = deviceType === dev;
-                  return (
-                    <button
-                      key={dev}
-                      type="button"
-                      onClick={() => setDeviceType(dev)}
-                      className={`h-8 px-3 rounded-full text-xs font-semibold cursor-pointer transition-colors border ${
-                        active
-                          ? 'border-transparent bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
-                          : 'border-[var(--ap-border)] bg-[var(--ap-card-strong)] text-[var(--ap-muted)]'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
+              <UiTabs<ReviewDeviceType>
+                aria-label="Chọn thiết bị đánh giá"
+                size="sm"
+                value={deviceType}
+                onValueChange={setDeviceType}
+                options={[
+                  { value: 'phone', label: 'Điện thoại' },
+                  { value: 'desktop', label: 'Máy tính' },
+                  { value: 'tablet', label: 'Máy tính bảng' },
+                ]}
+              />
             </div>
 
-            <textarea
+            <UiTextarea
               rows={3}
+              autoResize
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
+              onValueChange={setComment}
               placeholder={`Chia sẻ trải nghiệm của bạn khi dùng ${projectName}…`}
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm outline-none border border-[var(--ap-border)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] placeholder:text-[var(--ap-muted)] focus:border-[var(--ap-blue)] transition-colors"
+              className="bg-[var(--ap-card-strong)]"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">

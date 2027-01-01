@@ -60,9 +60,13 @@ export function UiButton({
 
   if (href) {
     return (
-      <a href={href} target={target} rel={rel} className={classes}>
+      <Button
+        render={<a href={href} target={target} rel={rel} />}
+        className={classes}
+        {...rest}
+      >
         {content}
-      </a>
+      </Button>
     );
   }
 

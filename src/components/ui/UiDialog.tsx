@@ -14,6 +14,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '@ui-sdk/react/alert-dialog';
+import { Button } from '@ui-sdk/react/button';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -152,14 +153,14 @@ export function UiAlertDialog({
           <AlertDialogClose className="h-9 px-4 rounded-full text-sm font-semibold cursor-pointer bg-[var(--ap-card)] text-[var(--ap-text)] hover:opacity-85 transition">
             {cancelLabel}
           </AlertDialogClose>
-          <button
+          <Button
             type="button"
             disabled={confirmDisabled}
             onClick={onConfirm}
             className="h-9 px-5 rounded-full text-sm font-semibold text-white cursor-pointer bg-[#D93025] hover:opacity-90 disabled:opacity-50 transition"
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </AlertDialogContent>
     </AlertDialog>
