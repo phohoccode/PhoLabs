@@ -1,0 +1,93 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { ProjectDetailStoreApp } from '../../components/ProjectDetailStoreApp';
+import {
+  getSiteSettings,
+  type ProjectRow,
+  type ReleaseRow,
+  serializeProject,
+} from '../../../worker/lib/db';
+import { platformLabel } from '../../lib/format';
+import type { Project, Release } from '../../lib/types';
+
+const slug = (Astro.params.slug || '').trim().toLowerCase();
+const db = Astro.locals.runtime.env.DB;
+
+const [settings, projectRow] = await Promise.all([
+  getSiteSettings(db),
+  db
+    .prepare(`SELECT * FROM projects WHERE slug = ? AND is_visible = 1 AND status != 'draft'`)
+    .bind(slug)
+    .first<ProjectRow>(),
+]);
+
+if (!projectRow) {
+  Astro.response.status = 404;
+}
+
+const project = projectRow ? (serializeProject(projectRow) as unknown as Project) : null;
+const releases = projectRow
+  ? ((
+      await db
+        .prepare(
+          `SELECT * FROM releases
+           WHERE project_id = ? AND status IN ('live', 'plan')
+           ORDER BY is_latest DESC, released_at DESC, id DESC`
+        )
+        .bind(projectRow.id)
+        .all<ReleaseRow>()
+    ).results as unknown as Release[])
+  : [];
+
+const latestLive = releases.find((r) => r.status === 'live' && r.r2_key) ?? null;
+const origin = Astro.site?.origin || Astro.url.origin;
+const shareUrl = project ? `${origin}/projects/${project.slug}` : origin;
+const altStoreSourceUrl = `${origin}/source.json`;
+
+const softwareJsonLd = project
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: project.name,
+      description: project.tagline,
+      operatingSystem: platformLabel(project.platform),
+      applicationCategory: 'UtilitiesApplication',
+      url: shareUrl,
+      ...(latestLive
+        ? {
+            softwareVersion: latestLive.version,
+            downloadUrl: `${origin}/api/download/${latestLive.id}`,
+            fileSize: latestLive.file_size_bytes ? `${latestLive.file_size_bytes} bytes` : undefined,
+          }
+        : {}),
+      ...(project.cover_url ? { image: `${origin}${project.cover_url}` } : {}),
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+      },
+      license: project.license || 'MIT',
+    }
+  : undefined;
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+---
+
+<BaseLayout
+  title={project ? `${project.name} — ${settings.site_name}` : `Không tìm thấy ứng dụng — ${settings.site_name}`}
+  description={project ? project.tagline : 'Ứng dụng không tồn tại hoặc đã bị ẩn.'}
+  siteName={settings.site_name}
+  ogType="article"
+  ogImage={project?.cover_url || project?.icon_url || undefined}
+  noindex={!project}
+  jsonLd={softwareJsonLd}
+>
+  <ProjectDetailStoreApp
+    client:load
+    settings={settings}
+    project={project}
+    releases={releases}
+    shareUrl={shareUrl}
+    altStoreSourceUrl={altStoreSourceUrl}
+  />
+</BaseLayout>

@@ -1,0 +1,169 @@
+import type {
+  AdminOverview,
+  Project,
+  R2ExplorerPayload,
+  Release,
+  ReleaseWithProject,
+  SitePayload,
+  SiteSettings,
+} from './types';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: 'include',
+    ...init,
+  });
+
+  if (!res.ok) {
+    let msg = `Yêu cầu thất bại (${res.status})`;
+    try {
+      const data = (await res.json()) as { error?: string };
+      if (data.error) msg = data.error;
+    } catch {
+      // ignore parse failure
+    }
+    throw new ApiError(msg, res.status);
+  }
+
+  return (await res.json()) as T;
+}
+
+export const api = {
+  // Public
+  getSite: () => request<SitePayload>('/api/site'),
+  getProjectDetail: (slug: string) =>
+    request<{ settings: SiteSettings; project: Project; releases: Release[] }>(
+      `/api/projects/${encodeURIComponent(slug)}`
+    ),
+  getReleases: (params?: { platform?: string; status?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.platform && params.platform !== 'all') qs.set('platform', params.platform);
+    if (params?.status && params.status !== 'all') qs.set('status', params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{ releases: ReleaseWithProject[] }>(`/api/releases${suffix}`);
+  },
+
+  // Auth
+  me: () => request<{ authenticated: boolean; username?: string; expiresAt?: number }>('/api/auth/me'),
+  login: (username: string, password: string) =>
+    request<{ authenticated: boolean; username: string }>('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+
+  // Admin overview
+  getAdminOverview: () => request<AdminOverview>('/api/admin/overview'),
+
+  // Admin projects
+  getAdminProjects: () => request<{ projects: Project[] }>('/api/admin/projects'),
+  createProject: (payload: Record<string, unknown>) =>
+    request<{ project: Project }>('/api/admin/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateProject: (id: number, payload: Record<string, unknown>) =>
+    request<{ project: Project }>(`/api/admin/projects/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteProject: (id: number, deleteR2: boolean) =>
+    request<{ ok: boolean; deletedR2Count: number }>(
+      `/api/admin/projects/${id}?deleteR2=${deleteR2 ? 'true' : 'false'}`,
+      { method: 'DELETE' }
+    ),
+  reorderProjects: (orderedIds: number[]) =>
+    request<{ ok: boolean }>('/api/admin/projects/reorder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderedIds }),
+    }),
+
+  // Admin media
+  uploadMedia: (file: File, slug: string, kind: 'icon' | 'cover' | 'screenshot') => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('slug', slug || 'general');
+    fd.append('kind', kind);
+    return request<{ key: string; url: string; size: number }>('/api/admin/media', {
+      method: 'POST',
+      body: fd,
+    });
+  },
+
+  // Admin releases
+  getAdminReleases: () => request<{ releases: ReleaseWithProject[] }>('/api/admin/releases'),
+  createPlanRelease: (payload: Record<string, unknown>) =>
+    request<{ release: Release }>('/api/admin/releases', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  uploadReleaseDirect: (formData: FormData) =>
+    request<{ release: Release }>('/api/admin/releases/upload', {
+      method: 'POST',
+      body: formData,
+    }),
+  startMultipartRelease: (payload: { project_id: number; file_name: string; content_type: string }) =>
+    request<{ uploadId: string; key: string; fileName: string }>('/api/admin/releases/multipart/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  uploadMultipartPart: (key: string, uploadId: string, partNumber: number, chunk: Blob) => {
+    const qs = new URLSearchParams({ key, uploadId, partNumber: String(partNumber) });
+    return request<{ partNumber: number; etag: string }>(`/api/admin/releases/multipart/part?${qs.toString()}`, {
+      method: 'PUT',
+      body: chunk,
+    });
+  },
+  completeMultipartRelease: (payload: Record<string, unknown>) =>
+    request<{ release: Release }>('/api/admin/releases/multipart/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  abortMultipartRelease: (key: string, uploadId: string) =>
+    request<{ ok: boolean }>('/api/admin/releases/multipart/abort', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, uploadId }),
+    }),
+  updateRelease: (id: number, payload: Record<string, unknown>) =>
+    request<{ release: Release }>(`/api/admin/releases/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteRelease: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/releases/${id}`, { method: 'DELETE' }),
+
+  // Admin R2 explorer
+  getR2Explorer: () => request<R2ExplorerPayload>('/api/admin/r2/orphans'),
+  deleteR2Objects: (keys: string[]) =>
+    request<{ ok: boolean; deleted: number }>('/api/admin/r2/object', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keys }),
+    }),
+
+  // Admin settings
+  getSettings: () => request<{ settings: SiteSettings }>('/api/admin/settings'),
+  updateSettings: (settings: SiteSettings) =>
+    request<{ settings: SiteSettings }>('/api/admin/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    }),
+};

@@ -1,0 +1,111 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PlayStoreApp } from '../components/PlayStoreApp';
+import {
+  getSiteSettings,
+  type ProjectRow,
+  type ReleaseRow,
+  type ReleaseWithProjectRow,
+  serializeProject,
+} from '../../worker/lib/db';
+import type { Project, ReleaseWithProject } from '../lib/types';
+
+const db = Astro.locals.runtime.env.DB;
+
+const [settings, projectsRes, releasesRes, metricsRes] = await Promise.all([
+  getSiteSettings(db),
+  db
+    .prepare(
+      `SELECT * FROM projects
+       WHERE is_visible = 1 AND status != 'draft'
+       ORDER BY sort_order ASC, id ASC`
+    )
+    .all<ProjectRow>(),
+  db
+    .prepare(
+      `SELECT r.*, p.name AS project_name, p.slug AS project_slug, p.platform AS project_platform
+       FROM releases r
+       INNER JOIN projects p ON p.id = r.project_id
+       WHERE p.is_visible = 1 AND p.status != 'draft' AND r.status IN ('live', 'plan')
+       ORDER BY
+         CASE WHEN r.status = 'live' THEN 0 ELSE 1 END ASC,
+         r.is_latest DESC,
+         r.released_at DESC,
+         r.id DESC`
+    )
+    .all<ReleaseWithProjectRow>(),
+  db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM projects WHERE is_visible = 1 AND status != 'draft') AS total_projects,
+         (SELECT COALESCE(SUM(download_count), 0) FROM releases) AS total_downloads`
+    )
+    .first<{ total_projects: number; total_downloads: number }>(),
+]);
+
+const latestByProject = new Map<number, ReleaseRow>();
+const downloadsByProject = new Map<number, number>();
+for (const rel of releasesRes.results) {
+  if (!latestByProject.has(rel.project_id)) {
+    latestByProject.set(rel.project_id, rel);
+  }
+  downloadsByProject.set(
+    rel.project_id,
+    (downloadsByProject.get(rel.project_id) ?? 0) + (rel.download_count || 0)
+  );
+}
+
+const projects = projectsRes.results.map((row) => ({
+  ...serializeProject(row),
+  latest_release: latestByProject.get(row.id) ?? null,
+  total_downloads: downloadsByProject.get(row.id) ?? 0,
+})) as unknown as Project[];
+
+const releases = releasesRes.results as unknown as ReleaseWithProject[];
+const totalProjects = metricsRes?.total_projects ?? projects.length;
+const totalDownloads = metricsRes?.total_downloads ?? 0;
+
+const origin = Astro.site?.origin || Astro.url.origin;
+const altStoreSourceUrl = `${origin}/source.json`;
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: settings.site_name,
+    url: origin,
+    description: settings.hero_subtitle,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${settings.site_name} — Ứng dụng miễn phí & mã nguồn mở`,
+    itemListElement: projects.map((p, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url: `${origin}/projects/${p.slug}`,
+      name: p.name,
+    })),
+  },
+];
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+---
+
+<BaseLayout
+  title={`${settings.site_name} — Kho ứng dụng miễn phí & mã nguồn mở`}
+  description={settings.hero_subtitle}
+  siteName={settings.site_name}
+  ogImage={projects[0]?.cover_url || projects[0]?.icon_url || undefined}
+  jsonLd={jsonLd}
+>
+  <PlayStoreApp
+    client:load
+    settings={settings}
+    projects={projects}
+    releases={releases}
+    totalProjects={totalProjects}
+    totalDownloads={totalDownloads}
+    altStoreSourceUrl={altStoreSourceUrl}
+  />
+</BaseLayout>

@@ -1,0 +1,185 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, .ap-dark, .ap-dark *));
+
+:root {
+  color-scheme: light;
+  --ap-bg: #ffffff;
+  --ap-bg-alt: #f6f8fa;
+  --ap-surface: #ffffff;
+  --ap-card: #f6f8fa;
+  --ap-card-strong: #ffffff;
+  --ap-text: #14151a;
+  --ap-muted: #5f6368;
+  --ap-border: rgba(15, 23, 42, 0.08);
+  --ap-border-strong: rgba(15, 23, 42, 0.16);
+  --ap-nav: rgba(255, 255, 255, 0.86);
+  --ap-blue: #0071e3;
+  --ap-blue-hover: #0066cc;
+  --ap-blue-soft: rgba(0, 113, 227, 0.1);
+  --ap-green: #137333;
+  --ap-green-bg: rgba(19, 115, 51, 0.11);
+  --ap-amber: #b06000;
+  --ap-amber-bg: rgba(176, 96, 0, 0.11);
+  --ap-red: #d93025;
+  --ap-red-bg: rgba(217, 48, 37, 0.11);
+  --ap-shadow: 0 12px 30px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --ap-shadow-lg: 0 24px 48px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.dark,
+.ap-dark {
+  color-scheme: dark;
+  --ap-bg: #0a0b0e;
+  --ap-bg-alt: #12141a;
+  --ap-surface: #13151c;
+  --ap-card: #151821;
+  --ap-card-strong: #1c202b;
+  --ap-text: #f3f5f9;
+  --ap-muted: #9aa0ad;
+  --ap-border: rgba(255, 255, 255, 0.09);
+  --ap-border-strong: rgba(255, 255, 255, 0.18);
+  --ap-nav: rgba(12, 14, 19, 0.86);
+  --ap-blue: #2997ff;
+  --ap-blue-hover: #47a6ff;
+  --ap-blue-soft: rgba(41, 151, 255, 0.15);
+  --ap-green: #32d74b;
+  --ap-green-bg: rgba(50, 215, 75, 0.15);
+  --ap-amber: #ffd60a;
+  --ap-amber-bg: rgba(255, 214, 10, 0.15);
+  --ap-red: #ff453a;
+  --ap-red-bg: rgba(255, 69, 58, 0.16);
+  --ap-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --ap-shadow-lg: 0 28px 60px rgba(0, 0, 0, 0.65), 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  background-color: var(--ap-bg);
+  color: var(--ap-text);
+}
+
+body {
+  background-color: var(--ap-bg);
+  color: var(--ap-text);
+  overflow-x: hidden;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.tight {
+  letter-spacing: -0.025em;
+}
+
+.glass-bar {
+  background: var(--ap-nav);
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+}
+
+/* iOS / Play Store Squircle icon frame */
+.app-squircle {
+  border-radius: 22.5%;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.dark .app-squircle {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* CH Play Poster Card */
+.play-card {
+  background: var(--ap-card-strong);
+  border: 1px solid var(--ap-border);
+  border-radius: 20px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.22s ease;
+}
+
+.play-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--ap-border-strong);
+  box-shadow: var(--ap-shadow);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Clean Markdown prose */
+.ap-prose {
+  color: var(--ap-text);
+  line-height: 1.7;
+  font-size: 0.94rem;
+}
+.ap-prose h1,
+.ap-prose h2,
+.ap-prose h3,
+.ap-prose h4 {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-top: 1.35em;
+  margin-bottom: 0.45em;
+  color: var(--ap-text);
+}
+.ap-prose h2 {
+  font-size: 1.25rem;
+}
+.ap-prose h3 {
+  font-size: 1.04rem;
+}
+.ap-prose p {
+  margin-bottom: 0.85em;
+  color: var(--ap-muted);
+}
+.ap-prose strong {
+  color: var(--ap-text);
+  font-weight: 600;
+}
+.ap-prose ul,
+.ap-prose ol {
+  margin-bottom: 0.95em;
+  padding-left: 1.35em;
+  color: var(--ap-muted);
+}
+.ap-prose ul {
+  list-style-type: disc;
+}
+.ap-prose ol {
+  list-style-type: decimal;
+}
+.ap-prose li {
+  margin-bottom: 0.35em;
+}
+.ap-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  padding: 0.15em 0.45em;
+  border-radius: 6px;
+  background: var(--ap-card);
+  border: 1px solid var(--ap-border);
+  color: var(--ap-text);
+}
+.ap-prose pre {
+  background: var(--ap-card);
+  border: 1px solid var(--ap-border);
+  border-radius: 14px;
+  padding: 1rem;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+.ap-prose pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.ap-prose a {
+  color: var(--ap-blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

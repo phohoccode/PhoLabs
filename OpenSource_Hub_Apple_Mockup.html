@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>phohoccode — Open Source Hub (Apple-style Mockup)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Scoped Apple theme tokens (never override :root) */
+    .site-shell {
+      --ap-bg: #FFFFFF;
+      --ap-bg-alt: #F5F5F7;
+      --ap-card: #F5F5F7;
+      --ap-card-strong: #FFFFFF;
+      --ap-text: #1D1D1F;
+      --ap-muted: #6E6E73;
+      --ap-border: rgba(0, 0, 0, 0.08);
+      --ap-border-strong: rgba(0, 0, 0, 0.14);
+      --ap-nav: rgba(255, 255, 255, 0.78);
+      --ap-blue: #0071E3;
+      --ap-blue-hover: #0077ED;
+      --ap-green: #1E8E3E;
+      --ap-green-bg: rgba(30, 142, 62, 0.10);
+      --ap-amber: #B26B00;
+      --ap-amber-bg: rgba(178, 107, 0, 0.10);
+      --ap-red: #D93025;
+      --ap-shadow: 0 22px 55px rgba(0, 0, 0, 0.08), 0 4px 14px rgba(0, 0, 0, 0.04);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    }
+    .site-shell.ap-dark {
+      --ap-bg: #000000;
+      --ap-bg-alt: #0C0C0E;
+      --ap-card: #161617;
+      --ap-card-strong: #1C1C1E;
+      --ap-text: #F5F5F7;
+      --ap-muted: #A1A1A6;
+      --ap-border: rgba(255, 255, 255, 0.10);
+      --ap-border-strong: rgba(255, 255, 255, 0.18);
+      --ap-nav: rgba(12, 12, 14, 0.76);
+      --ap-blue: #2997FF;
+      --ap-blue-hover: #47A6FF;
+      --ap-green: #32D74B;
+      --ap-green-bg: rgba(50, 215, 75, 0.14);
+      --ap-amber: #FFD60A;
+      --ap-amber-bg: rgba(255, 214, 10, 0.14);
+      --ap-red: #FF453A;
+      --ap-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .tight { letter-spacing: -0.03em; }
+    .glass-nav {
+      background: var(--ap-nav);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--ap-border);
+    }
+    .bento-card {
+      background: var(--ap-card);
+      border: 1px solid var(--ap-border);
+      border-radius: 28px;
+      transition: transform 0.35s cubic-bezier(.22,1,.36,1), box-shadow 0.35s ease;
+    }
+    .bento-card:hover .bento-visual {
+      transform: translateY(-4px) scale(1.02);
+    }
+    .bento-visual {
+      transition: transform 0.45s cubic-bezier(.22,1,.36,1);
+    }
+    .mini-phone {
+      border-radius: 34px;
+      padding: 8px;
+      background: linear-gradient(180deg, #323236 0%, #171719 100%);
+      box-shadow: 0 26px 54px rgba(0, 0, 0, 0.32), inset 0 0 0 1px rgba(255,255,255,0.14);
+    }
+    .mini-phone-screen {
+      border-radius: 27px;
+      overflow: hidden;
+      position: relative;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.55s cubic-bezier(.22,1,.36,1) both; }
+  </style>
+</head>
+<body class="m-0 p-0 antialiased">
+  <div id="siteShell" class="site-shell min-h-screen flex flex-col transition-colors duration-300" style="background: var(--ap-bg); color: var(--ap-text);">
+
+    <!-- Sticky Frosted Glass Navbar -->
+    <header class="glass-nav sticky top-0 z-40">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-[52px] flex items-center justify-between gap-4">
+        <button onclick="switchRoute('public')" class="flex items-center gap-2 text-sm font-semibold tracking-tight cursor-pointer shrink-0">
+          <span class="w-6 h-6 rounded-lg flex items-center justify-center text-white" style="background: var(--ap-blue);">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+          </span>
+          <span>phohoccode</span>
+        </button>
+
+        <!-- Public Nav Links -->
+        <nav id="publicNavLinks" class="hidden md:flex items-center gap-7 text-xs font-medium" style="color: var(--ap-muted);">
+          <a href="#projects" class="hover:opacity-100 transition" style="color: inherit;">Dự án</a>
+          <a href="#releases" class="hover:opacity-100 transition" style="color: inherit;">Releases</a>
+          <a href="#architecture" class="hover:opacity-100 transition" style="color: inherit;">Kiến trúc</a>
+          <a href="#releases" onclick="event.preventDefault(); showToast('Mở github.com/phohoccode')" class="hover:opacity-100 transition" style="color: inherit;">GitHub</a>
+        </nav>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2">
+          <button id="themeToggle" title="Đổi Light / Dark" class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:opacity-80" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-text);">
+            <svg id="themeIconSun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg id="themeIconMoon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+
+          <!-- Clean Route Switcher: / vs /admin -->
+          <div class="flex items-center p-0.5 rounded-full text-xs font-medium" style="background: var(--ap-card); border: 1px solid var(--ap-border);">
+            <button id="btnRoutePublic" onclick="switchRoute('public')" class="px-3 py-1 rounded-full cursor-pointer transition" style="background: var(--ap-card-strong); color: var(--ap-text);">
+              Trang chủ
+            </button>
+            <button id="btnRouteAdmin" onclick="switchRoute('admin')" class="px-3 py-1 rounded-full cursor-pointer transition" style="color: var(--ap-muted);">
+              /admin
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- ROUTE: PUBLIC LANDING PAGE (/)                                        -->
+    <!-- ===================================================================== -->
+    <main id="route-public" class="flex-1">
+
+      <!-- HERO -->
+      <section class="max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12 text-center fade-up">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium mb-6" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-muted);">
+          <span class="w-1.5 h-1.5 rounded-full" style="background: var(--ap-green);"></span>
+          Open Source • Powered by Cloudflare Workers &amp; R2
+        </div>
+
+        <h1 class="text-4xl sm:text-6xl font-bold tight leading-[1.06] max-w-3xl mx-auto">
+          Phần mềm tinh gọn.<br />Cho thiết bị của bạn.
+        </h1>
+
+        <p class="text-base sm:text-lg mt-5 max-w-xl mx-auto leading-relaxed" style="color: var(--ap-muted);">
+          Bộ sưu tập ứng dụng mã nguồn mở tập trung vào tốc độ, quyền riêng tư tuyệt đối và trải nghiệm chuẩn Apple — lưu trữ và phân phối trực tiếp từ Cloudflare R2.
+        </p>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-8">
+          <a href="#projects" class="px-6 py-2.5 rounded-full text-sm font-semibold text-white transition hover:opacity-92" style="background: var(--ap-blue);">
+            Xem dự án
+          </a>
+          <a href="#releases" class="px-5 py-2.5 rounded-full text-sm font-medium inline-flex items-center gap-1 transition hover:opacity-75" style="color: var(--ap-blue);">
+            Bản phát hành mới nhất
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+          </a>
+        </div>
+
+        <!-- 3-iPhone Keynote Stage -->
+        <div class="mt-14 sm:mt-16 flex items-end justify-center gap-4 sm:gap-7 pb-4 overflow-hidden">
+          <!-- Left Phone: ISwipeClean -->
+          <div class="hidden sm:block w-[186px] -rotate-2 translate-y-4 opacity-95 transition hover:rotate-0 hover:translate-y-1">
+            <div class="mini-phone">
+              <div class="mini-phone-screen h-[366px] bg-[#0B0B0E] text-white p-3 flex flex-col justify-between">
+                <div class="w-16 h-4 rounded-full bg-black mx-auto"></div>
+                <div class="relative flex-1 my-3">
+                  <div class="absolute inset-x-3 top-4 bottom-0 rounded-2xl bg-[#27272A] opacity-55"></div>
+                  <div class="absolute inset-x-1.5 top-2 bottom-2 rounded-2xl bg-[#3F3F46] opacity-80"></div>
+                  <div class="absolute inset-x-0 top-0 bottom-4 rounded-2xl overflow-hidden flex flex-col justify-between p-2.5" style="background: linear-gradient(160deg,#1E1B4B,#9D174D 58%,#EA580C);">
+                    <div class="flex justify-between text-xs font-semibold">
+                      <span class="px-1.5 py-0.5 rounded-full bg-black/35">4K</span>
+                      <span class="px-1.5 py-0.5 rounded-full bg-black/35 tabular">284 MB</span>
+                    </div>
+                    <div class="text-left">
+                      <div class="text-xs font-bold">Hoàng hôn cảng</div>
+                      <div class="text-xs opacity-75">31/12/2026</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-center gap-3 pb-1">
+                  <span class="w-7 h-7 rounded-full border border-[#FF453A]/60 text-[#FF453A] flex items-center justify-center text-xs">✕</span>
+                  <span class="w-7 h-7 rounded-full border border-[#32D74B]/60 text-[#32D74B] flex items-center justify-center text-xs">✓</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center Hero Phone: IClipVault -->
+          <div class="w-[218px] z-10 transition hover:-translate-y-1.5">
+            <div class="mini-phone">
+              <div class="mini-phone-screen h-[430px] bg-[#0D0D10] text-white p-3.5 flex flex-col">
+                <div class="w-20 h-4.5 rounded-full bg-black mx-auto mb-4"></div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-base font-bold tracking-tight">IClipVault</span>
+                  <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-white/10">100% Local</span>
+                </div>
+                <div class="space-y-2 text-left flex-1">
+                  <div class="rounded-2xl p-2.5 bg-[#1C1C1F] border border-white/10">
+                    <div class="flex items-center justify-between text-xs text-[#2997FF] font-semibold mb-1">
+                      <span>Đã ghim</span><span>STK</span>
+                    </div>
+                    <div class="text-xs font-mono opacity-90">0011 0042 9876 5432</div>
+                  </div>
+                  <div class="rounded-2xl p-2.5 bg-[#1C1C1F] border border-white/5">
+                    <div class="flex items-center justify-between text-xs text-[#A1A1A6] mb-1">
+                      <span>Link</span><span class="tabular">2m</span>
+                    </div>
+                    <div class="text-xs truncate opacity-90">github.com/phohoccode/IClipVault</div>
+                  </div>
+                  <div class="rounded-2xl p-2.5 bg-[#1C1C1F] border border-white/5">
+                    <div class="flex items-center justify-between text-xs text-[#A1A1A6] mb-1">
+                      <span>Văn bản</span><span class="tabular">14m</span>
+                    </div>
+                    <div class="text-xs opacity-85 line-clamp-2">Cấu hình Cloudflare R2 zero egress cho release artifact…</div>
+                  </div>
+                  <div class="rounded-2xl p-2.5 bg-[#1C1C1F] border border-white/5">
+                    <div class="flex items-center justify-between text-xs text-[#A1A1A6] mb-1">
+                      <span>Ghi chú</span><span class="tabular">1h</span>
+                    </div>
+                    <div class="text-xs opacity-85">Địa chỉ giao hàng văn phòng Q1</div>
+                  </div>
+                </div>
+                <div class="mt-3 py-2 rounded-xl bg-[#2997FF]/20 border border-[#2997FF]/35 text-xs font-semibold text-[#60B2FF] text-center">
+                  Keyboard Extension Sẵn sàng
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Phone: IDocShield -->
+          <div class="hidden sm:block w-[186px] rotate-2 translate-y-4 opacity-95 transition hover:rotate-0 hover:translate-y-1">
+            <div class="mini-phone">
+              <div class="mini-phone-screen h-[366px] bg-[#0B0B0E] text-white p-3 flex flex-col justify-between">
+                <div class="w-16 h-4 rounded-full bg-black mx-auto"></div>
+                <div class="flex-1 flex flex-col justify-center gap-2.5">
+                  <div class="relative rounded-xl h-28 overflow-hidden bg-gradient-to-br from-[#E2E8F0] to-[#CBD5E1] text-[#0F172A] p-2.5 flex flex-col justify-between">
+                    <div class="text-xs font-bold opacity-80">CCCD • Mặt trước</div>
+                    <div class="space-y-1 opacity-55">
+                      <div class="h-1.5 w-20 rounded bg-[#334155]"></div>
+                      <div class="h-1.5 w-28 rounded bg-[#475569]"></div>
+                    </div>
+                    <!-- Diagonal watermark -->
+                    <div class="pointer-events-none absolute inset-0 flex items-center justify-center -rotate-24">
+                      <span class="text-xs font-extrabold tracking-widest text-[#DC2626]/55 whitespace-nowrap">CHỈ DÙNG THUÊ TRỌ • 2027</span>
+                    </div>
+                  </div>
+                  <div class="rounded-xl p-2 bg-[#18181B] border border-white/10 flex items-center justify-between text-xs">
+                    <span class="opacity-80">EXIF / GPS</span>
+                    <span class="font-semibold text-[#32D74B]">Đã gỡ</span>
+                  </div>
+                  <div class="rounded-xl p-2 bg-[#18181B] border border-white/10 flex items-center justify-between text-xs">
+                    <span class="opacity-80">Xuất PDF</span>
+                    <span class="font-semibold">A4 • 2 mặt</span>
+                  </div>
+                </div>
+                <div class="py-1.5 rounded-full bg-[#2997FF] text-xs font-semibold text-center">Chia sẻ an toàn</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- METRIC STRIP -->
+      <section class="border-y" style="border-color: var(--ap-border); background: var(--ap-bg-alt);">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+          <div>
+            <div class="text-3xl sm:text-4xl font-bold tight tabular" id="metricProjects">3</div>
+            <div class="text-xs mt-1.5" style="color: var(--ap-muted);">Dự án mã nguồn mở</div>
+          </div>
+          <div>
+            <div class="text-3xl sm:text-4xl font-bold tight tabular">0đ</div>
+            <div class="text-xs mt-1.5" style="color: var(--ap-muted);">Phí băng thông tải R2</div>
+          </div>
+          <div>
+            <div class="text-3xl sm:text-4xl font-bold tight tabular">100%</div>
+            <div class="text-xs mt-1.5" style="color: var(--ap-muted);">Offline &amp; không quảng cáo</div>
+          </div>
+          <div>
+            <div class="text-3xl sm:text-4xl font-bold tight tabular" id="metricDownloads">148</div>
+            <div class="text-xs mt-1.5" style="color: var(--ap-muted);">Lượt tải từ R2</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BENTO GRID: PROJECTS -->
+      <section id="projects" class="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--ap-blue);">Bộ sưu tập</p>
+            <h2 class="text-3xl sm:text-4xl font-bold tight">Ba công cụ. Ba nhiệm vụ riêng.</h2>
+          </div>
+          <p class="text-sm max-w-sm" style="color: var(--ap-muted);">
+            Mỗi ứng dụng chỉ giải quyết đúng một vấn đề trên iPhone, gọn nhẹ và vừa khít giới hạn 3 app Apple ID miễn phí.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <!-- Featured Wide Card: IClipVault -->
+          <article class="bento-card md:col-span-12 p-7 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center overflow-hidden">
+            <div class="md:col-span-6 space-y-4">
+              <div class="inline-flex items-center gap-2 text-xs font-semibold">
+                <span class="px-2.5 py-1 rounded-full" style="background: var(--ap-green-bg); color: var(--ap-green);">Đã phát hành</span>
+                <span style="color: var(--ap-muted);">iOS 26 • SwiftUI • Keyboard</span>
+              </div>
+              <h3 class="text-3xl sm:text-4xl font-bold tight">IClipVault</h3>
+              <p class="text-sm sm:text-base leading-relaxed" style="color: var(--ap-muted);">
+                Quản lý lịch sử clipboard nhiều mục ngay trên iPhone. Ghim mẫu quan trọng, tìm kiếm tức thì, chèn thẳng từ Keyboard Extension và lưu qua Back Tap Shortcut.
+              </p>
+              <div class="flex flex-wrap items-center gap-3 pt-2">
+                <button onclick="downloadFromR2('IClipVault', '2.1.4')" class="px-5 py-2.5 rounded-full text-xs font-semibold text-white cursor-pointer transition hover:opacity-90" style="background: var(--ap-blue);">
+                  Tải .ipa v2.1.4
+                </button>
+                <a href="#releases" class="text-xs font-semibold inline-flex items-center gap-1 hover:opacity-75" style="color: var(--ap-blue);">
+                  Xem mã nguồn
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+                </a>
+              </div>
+            </div>
+            <div class="md:col-span-6 flex justify-center">
+              <div class="bento-visual w-full max-w-sm rounded-3xl p-5 space-y-2.5" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border); box-shadow: var(--ap-shadow);">
+                <div class="flex items-center justify-between text-xs pb-2" style="border-bottom: 1px solid var(--ap-border); color: var(--ap-muted);">
+                  <span class="font-semibold" style="color: var(--ap-text);">Lịch sử gần đây</span>
+                  <span class="tabular">48 / 100 mục</span>
+                </div>
+                <div class="rounded-2xl p-3 flex items-center justify-between" style="background: var(--ap-card);">
+                  <div>
+                    <div class="text-xs font-semibold" style="color: var(--ap-blue);">Đã ghim • Tài khoản</div>
+                    <div class="text-sm font-mono mt-0.5 tabular">0011 0042 9876 5432</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full text-xs font-semibold" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border);">Dán</span>
+                </div>
+                <div class="rounded-2xl p-3 flex items-center justify-between" style="background: var(--ap-card);">
+                  <div class="min-w-0 pr-3">
+                    <div class="text-xs font-medium" style="color: var(--ap-muted);">Liên kết • 2 phút trước</div>
+                    <div class="text-sm truncate mt-0.5">r2.phohoccode.dev/releases/iclipvault.ipa</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full text-xs font-semibold shrink-0" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border);">Dán</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Half Card: ISwipeClean -->
+          <article class="bento-card md:col-span-6 p-7 sm:p-8 flex flex-col justify-between overflow-hidden">
+            <div>
+              <div class="inline-flex items-center gap-2 text-xs font-semibold mb-4">
+                <span class="px-2.5 py-1 rounded-full" style="background: var(--ap-amber-bg); color: var(--ap-amber);">Kế hoạch v1</span>
+                <span style="color: var(--ap-muted);">Liquid Glass • PhotoKit</span>
+              </div>
+              <h3 class="text-2xl sm:text-3xl font-bold tight">ISwipeClean</h3>
+              <p class="text-sm leading-relaxed mt-2.5" style="color: var(--ap-muted);">
+                Dọn ảnh &amp; video nặng kiểu quẹt Tinder mượt 120Hz. Gom Giỏ chờ xóa an toàn 30 ngày, lọc Screenshots cũ và Video 4K.
+              </p>
+            </div>
+            <div class="bento-visual my-8 h-44 relative flex items-center justify-center">
+              <div class="w-44 h-36 rounded-2xl absolute translate-y-4 scale-90 opacity-45" style="background: linear-gradient(135deg,#0C4A6E,#0EA5E9);"></div>
+              <div class="w-44 h-36 rounded-2xl absolute translate-y-2 scale-95 opacity-70" style="background: linear-gradient(135deg,#1E1B4B,#6366F1);"></div>
+              <div class="w-44 h-36 rounded-2xl relative p-3.5 text-white flex flex-col justify-between shadow-xl" style="background: linear-gradient(145deg,#312E81,#BE185D 60%,#EA580C);">
+                <div class="flex justify-between text-xs font-semibold">
+                  <span class="px-2 py-0.5 rounded-full bg-black/35">Video</span>
+                  <span class="px-2 py-0.5 rounded-full bg-black/35 tabular">284 MB</span>
+                </div>
+                <div class="text-xs font-bold">Xóa nhanh 1 đợt</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2" style="border-top: 1px solid var(--ap-border);">
+              <span class="text-xs tabular" style="color: var(--ap-muted);">1 target • 1 App ID</span>
+              <a href="#releases" class="text-xs font-semibold inline-flex items-center gap-1" style="color: var(--ap-blue);">
+                Chi tiết
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+              </a>
+            </div>
+          </article>
+
+          <!-- Half Card: IDocShield -->
+          <article class="bento-card md:col-span-6 p-7 sm:p-8 flex flex-col justify-between overflow-hidden">
+            <div>
+              <div class="inline-flex items-center gap-2 text-xs font-semibold mb-4">
+                <span class="px-2.5 py-1 rounded-full" style="background: var(--ap-amber-bg); color: var(--ap-amber);">Kế hoạch v1</span>
+                <span style="color: var(--ap-muted);">Vision • PDFKit • ImageIO</span>
+              </div>
+              <h3 class="text-2xl sm:text-3xl font-bold tight">IDocShield</h3>
+              <p class="text-sm leading-relaxed mt-2.5" style="color: var(--ap-muted);">
+                Đóng dấu Watermark CCCD chéo toàn ảnh, gỡ GPS/EXIF ẩn, rút chữ OCR tiếng Việt offline và ghép 2 mặt vào 1 trang PDF A4.
+              </p>
+            </div>
+            <div class="bento-visual my-8 h-44 flex items-center justify-center">
+              <div class="relative w-64 h-36 rounded-2xl p-4 flex flex-col justify-between overflow-hidden shadow-xl" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border-strong);">
+                <div class="flex items-center justify-between text-xs font-semibold">
+                  <span>Giấy tờ xác minh</span>
+                  <span style="color: var(--ap-green);">EXIF Off</span>
+                </div>
+                <div class="space-y-1.5 opacity-45">
+                  <div class="h-2 w-28 rounded" style="background: var(--ap-muted);"></div>
+                  <div class="h-2 w-40 rounded" style="background: var(--ap-muted);"></div>
+                  <div class="h-2 w-24 rounded" style="background: var(--ap-muted);"></div>
+                </div>
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center -rotate-12">
+                  <span class="text-xs font-black tracking-[0.18em] px-2 py-0.5 rounded border whitespace-nowrap" style="color: var(--ap-red); border-color: var(--ap-red); opacity: 0.45;">CHỈ DÙNG ĐĂNG KÝ • 2027</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2" style="border-top: 1px solid var(--ap-border);">
+              <span class="text-xs tabular" style="color: var(--ap-muted);">1 target • Offline 100%</span>
+              <a href="#releases" class="text-xs font-semibold inline-flex items-center gap-1" style="color: var(--ap-blue);">
+                Chi tiết
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ARCHITECTURE STRIP -->
+      <section id="architecture" class="py-20" style="background: var(--ap-bg-alt); border-top: 1px solid var(--ap-border); border-bottom: 1px solid var(--ap-border);">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6">
+          <div class="text-center max-w-2xl mx-auto mb-12">
+            <p class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--ap-blue);">Hạ tầng</p>
+            <h2 class="text-3xl sm:text-4xl font-bold tight">Từ GitHub đến tay người dùng trong tích tắc.</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="rounded-3xl p-6" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border);">
+              <div class="w-10 h-10 rounded-2xl flex items-center justify-center mb-4" style="background: var(--ap-card); color: var(--ap-blue);">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/></svg>
+              </div>
+              <h3 class="text-base font-bold">Workers + Static Assets</h3>
+              <p class="text-xs leading-relaxed mt-1.5" style="color: var(--ap-muted);">
+                Phục vụ giao diện siêu nhanh trên mạng edge toàn cầu của Cloudflare kèm API quản trị nhẹ và độ trễ cực thấp.
+              </p>
+            </div>
+            <div class="rounded-3xl p-6" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border);">
+              <div class="w-10 h-10 rounded-2xl flex items-center justify-center mb-4" style="background: var(--ap-card); color: var(--ap-blue);">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              </div>
+              <h3 class="text-base font-bold">Cloudflare R2 Storage</h3>
+              <p class="text-xs leading-relaxed mt-1.5" style="color: var(--ap-muted);">
+                Lưu trữ toàn bộ file <code class="font-mono">.ipa</code>, checksum SHA-256 và ảnh demo với <strong>0đ phí egress</strong> khi tải về.
+              </p>
+            </div>
+            <div class="rounded-3xl p-6" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border);">
+              <div class="w-10 h-10 rounded-2xl flex items-center justify-center mb-4" style="background: var(--ap-card); color: var(--ap-blue);">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <h3 class="text-base font-bold">Admin Auth (env + Cookie)</h3>
+              <p class="text-xs leading-relaxed mt-1.5" style="color: var(--ap-muted);">
+                Tách biệt hoàn toàn trang công khai và <code class="font-mono">/admin</code>. Tài khoản đọc từ Workers Secrets (<code class="font-mono">.dev.vars</code>) kèm cookie <code class="font-mono">HttpOnly</code>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RELEASES LIST (POWERED BY R2) -->
+      <section id="releases" class="max-w-5xl mx-auto px-4 sm:px-6 py-20 sm:py-24">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider mb-2" style="color: var(--ap-blue);">Cloudflare R2 Releases</p>
+            <h2 class="text-3xl font-bold tight">Bản phát hành &amp; Tải xuống</h2>
+          </div>
+          <div class="flex items-center p-1 rounded-full text-xs font-medium" style="background: var(--ap-card); border: 1px solid var(--ap-border);">
+            <button data-filter="all" onclick="filterReleases('all')" class="rel-filter px-3.5 py-1 rounded-full cursor-pointer transition" style="background: var(--ap-card-strong); color: var(--ap-text);">Tất cả</button>
+            <button data-filter="ios" onclick="filterReleases('ios')" class="rel-filter px-3.5 py-1 rounded-full cursor-pointer transition" style="color: var(--ap-muted);">iOS (.ipa)</button>
+            <button data-filter="plan" onclick="filterReleases('plan')" class="rel-filter px-3.5 py-1 rounded-full cursor-pointer transition" style="color: var(--ap-muted);">Đang lên lịch</button>
+          </div>
+        </div>
+
+        <div id="publicReleasesList" class="rounded-3xl overflow-hidden" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border);"></div>
+      </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- ROUTE: ADMIN LOGIN (/admin/login)                                     -->
+    <!-- ===================================================================== -->
+    <main id="route-login" class="hidden flex-1 flex items-center justify-center px-4 py-16">
+      <div class="w-full max-w-[380px] rounded-[24px] p-7 sm:p-8 shadow-xl fade-up" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border);">
+        <div class="flex flex-col items-center text-center mb-6">
+          <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white mb-4" style="background: var(--ap-blue);">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="3"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h1 class="text-xl font-bold tight">Đăng nhập quản trị</h1>
+          <p class="text-xs mt-1.5" style="color: var(--ap-muted);">Xác thực qua <code class="font-mono">ADMIN_USERNAME</code> / <code class="font-mono">ADMIN_PASSWORD</code> trong env</p>
+        </div>
+
+        <form onsubmit="handleDemoLogin(event)" class="space-y-3.5 text-xs">
+          <div>
+            <label for="loginUser" class="block font-medium mb-1.5" style="color: var(--ap-muted);">Tên đăng nhập</label>
+            <input id="loginUser" type="text" required autocomplete="username" placeholder="admin" class="w-full px-3.5 py-2.5 rounded-xl outline-none transition" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-text);" />
+          </div>
+          <div>
+            <label for="loginPass" class="block font-medium mb-1.5" style="color: var(--ap-muted);">Mật khẩu</label>
+            <div class="relative">
+              <input id="loginPass" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 pr-16 rounded-xl outline-none transition" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-text);" />
+              <button type="button" onclick="toggleLoginPassword()" id="togglePassBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg font-medium cursor-pointer" style="color: var(--ap-blue);">Hiện</button>
+            </div>
+          </div>
+
+          <div id="loginError" class="hidden px-3 py-2 rounded-xl font-medium" style="background: rgba(217,48,37,0.10); color: var(--ap-red);">
+            Sai tên đăng nhập hoặc mật khẩu.
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-full text-sm font-semibold text-white cursor-pointer transition hover:opacity-92 mt-1" style="background: var(--ap-blue);">
+            Đăng nhập
+          </button>
+        </form>
+
+        <div class="mt-5 pt-4 text-center text-xs space-y-2" style="border-top: 1px solid var(--ap-border); color: var(--ap-muted);">
+          <div>Mockup demo: <code class="font-mono font-semibold" style="color: var(--ap-text);">admin</code> / <code class="font-mono font-semibold" style="color: var(--ap-text);">demo123</code></div>
+          <button type="button" onclick="switchRoute('public')" class="font-medium cursor-pointer hover:opacity-75" style="color: var(--ap-blue);">← Quay lại Trang chủ</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- ROUTE: ADMIN R2 CONSOLE (/admin)                                      -->
+    <!-- ===================================================================== -->
+    <main id="route-admin" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-xs font-semibold mb-1.5" style="color: var(--ap-green);">
+            <span class="w-1.5 h-1.5 rounded-full" style="background: var(--ap-green);"></span>
+            Session cookie • HttpOnly HMAC-SHA256
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tight">Quản lý Dự án &amp; Cloudflare R2</h1>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button onclick="openUploadModal()" class="px-5 py-2.5 rounded-full text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer transition hover:opacity-90" style="background: var(--ap-blue);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Upload bản mới lên R2
+          </button>
+          <button onclick="handleDemoLogout()" class="px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer transition hover:opacity-80" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-text);">
+            Đăng xuất
+          </button>
+        </div>
+      </div>
+
+      <!-- R2 Stats -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div class="rounded-2xl p-5" style="background: var(--ap-card); border: 1px solid var(--ap-border);">
+          <div class="text-xs font-medium mb-1" style="color: var(--ap-muted);">Bucket Cloudflare R2</div>
+          <div class="text-base font-bold font-mono">phohoccode-releases</div>
+          <div class="h-1.5 rounded-full overflow-hidden mt-3 mb-2" style="background: var(--ap-border);">
+            <div id="r2UsageBar" class="h-full rounded-full" style="width: 1.8%; background: var(--ap-blue);"></div>
+          </div>
+          <div class="text-xs tabular" style="color: var(--ap-muted);"><span id="r2UsageText">18.4 MB</span> / 10 GB gói Free</div>
+        </div>
+        <div class="rounded-2xl p-5" style="background: var(--ap-card); border: 1px solid var(--ap-border);">
+          <div class="text-xs font-medium mb-1" style="color: var(--ap-muted);">Tổng lượt tải (tháng này)</div>
+          <div class="text-2xl font-bold tabular" id="adminTotalDownloads">148</div>
+          <div class="text-xs mt-1.5" style="color: var(--ap-green);">Phí băng thông egress: 0đ</div>
+        </div>
+        <div class="rounded-2xl p-5" style="background: var(--ap-card); border: 1px solid var(--ap-border);">
+          <div class="text-xs font-medium mb-1" style="color: var(--ap-muted);">Worker deployment</div>
+          <div class="text-base font-bold flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full" style="background: var(--ap-green);"></span>
+            Hoạt động ổn định
+          </div>
+          <div class="text-xs mt-2 tabular" style="color: var(--ap-muted);">phohoccode.dev • Edge SIN</div>
+        </div>
+      </div>
+
+      <!-- Managed Releases Table -->
+      <div class="rounded-3xl overflow-hidden" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border);">
+        <div class="px-5 py-4 flex items-center justify-between" style="border-bottom: 1px solid var(--ap-border);">
+          <h2 class="text-sm font-bold">Artifact đang lưu trong R2</h2>
+          <span class="text-xs" style="color: var(--ap-muted);">Thay đổi tại đây sẽ cập nhật thẳng sang Trang chủ</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr style="background: var(--ap-card); color: var(--ap-muted); border-bottom: 1px solid var(--ap-border);">
+                <th class="py-3 px-5 font-semibold">Dự án</th>
+                <th class="py-3 px-4 font-semibold">Phiên bản</th>
+                <th class="py-3 px-4 font-semibold">R2 Object Key</th>
+                <th class="py-3 px-4 font-semibold">Dung lượng</th>
+                <th class="py-3 px-4 font-semibold">Trạng thái</th>
+                <th class="py-3 px-5 font-semibold text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="adminReleasesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-8 px-4 sm:px-6 text-xs" style="background: var(--ap-bg-alt); border-top: 1px solid var(--ap-border); color: var(--ap-muted);">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <span>© 2027 phohoccode. Mã nguồn mở theo giấy phép MIT.</span>
+        <span>Mockup tương tác • Cloudflare Workers + R2</span>
+      </div>
+    </footer>
+
+    <!-- Upload Modal (/admin) -->
+    <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-md rounded-3xl p-6 shadow-2xl" style="background: var(--ap-card-strong); border: 1px solid var(--ap-border-strong);">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold">Upload bản phát hành lên R2</h3>
+          <button onclick="closeUploadModal()" class="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer" style="background: var(--ap-card); color: var(--ap-muted);">✕</button>
+        </div>
+        <form onsubmit="handleMockUpload(event)" class="space-y-3.5 text-xs">
+          <div>
+            <label class="block font-medium mb-1" style="color: var(--ap-muted);">Dự án</label>
+            <select id="upProject" class="w-full px-3 py-2 rounded-xl outline-none" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-text);">
+              <option value="IClipVault">IClipVault</option>
+              <option value="ISwipeClean">ISwipeClean</option>
+              <option value="IDocShield">IDocShield</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-medium mb-1" style="color: var(--ap-muted);">Phiên bản</label>
+              <input id="upVersion" required value="1.0.0" class="w-full px-3 py-2 rounded-xl outline-none tabular" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-text);" />
+            </div>
+            <div>
+              <label class="block font-medium mb-1" style="color: var(--ap-muted);">Dung lượng (.ipa)</label>
+              <input id="upSize" required type="number" step="0.1" min="0.5" value="5.4" class="w-full px-3 py-2 rounded-xl outline-none tabular" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-text);" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-medium mb-1" style="color: var(--ap-muted);">Ghi chú phát hành</label>
+            <input id="upNote" required value="Hỗ trợ SwiftUI Liquid Glass iOS 26+" class="w-full px-3 py-2 rounded-xl outline-none" style="background: var(--ap-card); border: 1px solid var(--ap-border); color: var(--ap-text);" />
+          </div>
+          <div class="rounded-2xl p-4 text-center border border-dashed" style="border-color: var(--ap-border-strong); background: var(--ap-card); color: var(--ap-muted);">
+            Mô phỏng đẩy file <code class="font-mono">.ipa</code> vào bucket <strong>phohoccode-releases</strong>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeUploadModal()" class="px-4 py-2 rounded-full font-semibold cursor-pointer" style="background: var(--ap-card); color: var(--ap-text);">Hủy</button>
+            <button type="submit" class="px-5 py-2 rounded-full font-semibold text-white cursor-pointer" style="background: var(--ap-blue);">Upload &amp; Publish</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Subtle Toast -->
+    <div id="toast" class="pointer-events-none opacity-0 transition-opacity duration-200 fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-semibold text-white bg-[#1D1D1F] border border-white/15 shadow-xl whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    let releases = [
+      {
+        id: 1,
+        name: "IClipVault",
+        version: "2.1.4",
+        date: "31/12/2026",
+        sizeMb: 4.8,
+        status: "live",
+        type: "ios",
+        key: "iclipvault/IClipVault-2.1.4.ipa",
+        sha: "b25dab2e8292240729a1835e328c1db7",
+        note: "Keyboard Extension, App Intents & Back Tap Shortcut ổn định trên iOS 27.4.",
+        downloads: 148
+      },
+      {
+        id: 2,
+        name: "ISwipeClean",
+        version: "1.0.0-plan",
+        date: "Dự kiến Q1/2027",
+        sizeMb: 0,
+        status: "plan",
+        type: "plan",
+        key: "iswipeclean/ISwipeClean-1.0.0.ipa",
+        sha: "pending-build-macos-26",
+        note: "Kế hoạch đã sẵn sàng (ISwipeClean_PLAN.md) — SwiftUI Liquid Glass & Tinder stack.",
+        downloads: 0
+      },
+      {
+        id: 3,
+        name: "IDocShield",
+        version: "1.0.0-plan",
+        date: "Dự kiến Q1/2027",
+        sizeMb: 0,
+        status: "plan",
+        type: "plan",
+        key: "idocshield/IDocShield-1.0.0.ipa",
+        sha: "pending-build-macos-26",
+        note: "Kế hoạch đã sẵn sàng (IDocShield_PLAN.md) — Watermark CCCD, OCR tiếng Việt & PDF A4.",
+        downloads: 0
+      }
+    ];
+
+    let activeRelFilter = 'all';
+    let isLoggedIn = false;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 2100);
+    }
+
+    function switchRoute(route) {
+      const isPub = route === 'public';
+      const showLogin = route === 'admin' && !isLoggedIn;
+      const showAdmin = route === 'admin' && isLoggedIn;
+
+      document.getElementById('route-public').classList.toggle('hidden', !isPub);
+      document.getElementById('publicNavLinks').classList.toggle('hidden', !isPub);
+      document.getElementById('route-login').classList.toggle('hidden', !showLogin);
+      document.getElementById('route-admin').classList.toggle('hidden', !showAdmin);
+
+      const bp = document.getElementById('btnRoutePublic');
+      const ba = document.getElementById('btnRouteAdmin');
+      if (isPub) {
+        bp.style.background = 'var(--ap-card-strong)'; bp.style.color = 'var(--ap-text)';
+        ba.style.background = 'transparent'; ba.style.color = 'var(--ap-muted)';
+      } else {
+        ba.style.background = 'var(--ap-card-strong)'; ba.style.color = 'var(--ap-text)';
+        bp.style.background = 'transparent'; bp.style.color = 'var(--ap-muted)';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderAll();
+    }
+
+    function toggleLoginPassword() {
+      const input = document.getElementById('loginPass');
+      const btn = document.getElementById('togglePassBtn');
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Ẩn' : 'Hiện';
+    }
+
+    function handleDemoLogin(e) {
+      e.preventDefault();
+      const user = document.getElementById('loginUser').value.trim();
+      const pass = document.getElementById('loginPass').value;
+      const err = document.getElementById('loginError');
+      if (user === 'admin' && pass === 'demo123') {
+        err.classList.add('hidden');
+        isLoggedIn = true;
+        showToast('Đăng nhập thành công (HttpOnly session cookie)');
+        switchRoute('admin');
+      } else {
+        err.classList.remove('hidden');
+      }
+    }
+
+    function handleDemoLogout() {
+      isLoggedIn = false;
+      document.getElementById('loginPass').value = '';
+      showToast('Đã đăng xuất & xóa session cookie');
+      switchRoute('public');
+    }
+
+    function filterReleases(f) {
+      activeRelFilter = f;
+      document.querySelectorAll('.rel-filter').forEach(btn => {
+        const active = btn.dataset.filter === f;
+        btn.style.background = active ? 'var(--ap-card-strong)' : 'transparent';
+        btn.style.color = active ? 'var(--ap-text)' : 'var(--ap-muted)';
+      });
+      renderPublicReleases();
+    }
+
+    function copySha(sha) {
+      navigator.clipboard?.writeText(sha).catch(() => {});
+      showToast('Đã copy SHA-256: ' + sha.slice(0, 12) + '…');
+    }
+
+    function downloadFromR2(name, ver) {
+      const item = releases.find(r => r.name === name && r.version === ver);
+      if (item) item.downloads += 1;
+      renderAll();
+      showToast(`Đang tải ${name}-${ver}.ipa từ Cloudflare R2 (0đ egress)`);
+    }
+
+    function toggleStatus(id) {
+      const item = releases.find(r => r.id === id);
+      if (!item) return;
+      if (item.status === 'live') {
+        item.status = 'draft';
+        showToast(`Đã ẩn ${item.name} v${item.version} về bản nháp`);
+      } else {
+        item.status = 'live';
+        if (item.sizeMb === 0) item.sizeMb = 4.2;
+        item.type = 'ios';
+        showToast(`Đã phát hành ${item.name} v${item.version} lên Trang chủ`);
+      }
+      renderAll();
+    }
+
+    function renderPublicReleases() {
+      const wrap = document.getElementById('publicReleasesList');
+      const list = releases.filter(r => {
+        if (r.status === 'draft') return false;
+        if (activeRelFilter === 'ios') return r.type === 'ios';
+        if (activeRelFilter === 'plan') return r.status === 'plan';
+        return true;
+      });
+      wrap.innerHTML = '';
+
+      if (list.length === 0) {
+        wrap.innerHTML = `<div class="p-8 text-center text-xs" style="color: var(--ap-muted);">Chưa có bản phát hành nào trong bộ lọc này.</div>`;
+        return;
+      }
+
+      list.forEach((r, idx) => {
+        const isLive = r.status === 'live';
+        const row = document.createElement('div');
+        row.className = 'p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        if (idx < list.length - 1) row.style.borderBottom = '1px solid var(--ap-border)';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-bold">${r.name}</span>
+              <span class="text-xs font-mono px-2 py-0.5 rounded-md tabular" style="background: var(--ap-card); color: var(--ap-text);">v${r.version}</span>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background: ${isLive ? 'var(--ap-green-bg)' : 'var(--ap-amber-bg)'}; color: ${isLive ? 'var(--ap-green)' : 'var(--ap-amber)'};">
+                ${isLive ? 'R2 Ready' : 'Đang lên lịch'}
+              </span>
+            </div>
+            <p class="text-xs mt-1.5" style="color: var(--ap-muted);">${r.note}</p>
+            <div class="flex flex-wrap items-center gap-3 mt-2 text-xs tabular" style="color: var(--ap-muted);">
+              <span>${r.date}</span>
+              ${r.sizeMb > 0 ? `<span>• ${r.sizeMb.toFixed(1)} MB</span>` : ''}
+              ${isLive ? `<button onclick="copySha('${r.sha}')" class="hover:opacity-100 underline cursor-pointer font-mono">SHA-256: ${r.sha.slice(0, 10)}…</button>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            ${isLive
+              ? `<button onclick="downloadFromR2('${r.name}', '${r.version}')" class="px-4 py-2 rounded-full text-xs font-semibold text-white cursor-pointer transition hover:opacity-90" style="background: var(--ap-blue);">Tải từ R2</button>`
+              : `<button onclick="switchRoute('admin')" class="px-4 py-2 rounded-full text-xs font-semibold cursor-pointer" style="background: var(--ap-card); color: var(--ap-text);">Quản lý ở /admin</button>`
+            }
+          </div>
+        `;
+        wrap.appendChild(row);
+      });
+    }
+
+    function renderAdminTable() {
+      const tbody = document.getElementById('adminReleasesBody');
+      tbody.innerHTML = '';
+      releases.forEach((r, idx) => {
+        const isLive = r.status === 'live';
+        const tr = document.createElement('tr');
+        if (idx < releases.length - 1) tr.style.borderBottom = '1px solid var(--ap-border)';
+        tr.innerHTML = `
+          <td class="py-3.5 px-5 font-semibold">${r.name}</td>
+          <td class="py-3.5 px-4 font-mono tabular">v${r.version}</td>
+          <td class="py-3.5 px-4 font-mono" style="color: var(--ap-muted);">${r.key}</td>
+          <td class="py-3.5 px-4 tabular">${r.sizeMb > 0 ? r.sizeMb.toFixed(1) + ' MB' : '—'}</td>
+          <td class="py-3.5 px-4">
+            <span class="px-2.5 py-0.5 rounded-full font-semibold" style="background: ${isLive ? 'var(--ap-green-bg)' : 'var(--ap-amber-bg)'}; color: ${isLive ? 'var(--ap-green)' : 'var(--ap-amber)'};">
+              ${isLive ? 'Live' : r.status === 'draft' ? 'Nháp' : 'Plan'}
+            </span>
+          </td>
+          <td class="py-3.5 px-5 text-right whitespace-nowrap">
+            <button onclick="toggleStatus(${r.id})" class="px-3 py-1 rounded-full font-semibold cursor-pointer" style="background: var(--ap-card); color: var(--ap-blue);">
+              ${isLive ? 'Chuyển nháp' : 'Publish'}
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAll() {
+      const totalDl = releases.reduce((s, r) => s + r.downloads, 0);
+      const totalMb = 13.6 + releases.reduce((s, r) => s + r.sizeMb, 0);
+      document.getElementById('metricDownloads').textContent = totalDl;
+      document.getElementById('adminTotalDownloads').textContent = totalDl;
+      document.getElementById('metricProjects').textContent = new Set(releases.map(r => r.name)).size;
+      document.getElementById('r2UsageText').textContent = totalMb.toFixed(1) + ' MB';
+      document.getElementById('r2UsageBar').style.width = Math.min(100, (totalMb / 10240) * 100 * 10) + '%';
+      renderPublicReleases();
+      renderAdminTable();
+    }
+
+    function openUploadModal() { document.getElementById('uploadModal').classList.remove('hidden'); }
+    function closeUploadModal() { document.getElementById('uploadModal').classList.add('hidden'); }
+
+    function handleMockUpload(e) {
+      e.preventDefault();
+      const name = document.getElementById('upProject').value;
+      const version = document.getElementById('upVersion').value.trim();
+      const sizeMb = parseFloat(document.getElementById('upSize').value) || 4.5;
+      const note = document.getElementById('upNote').value.trim();
+      const sha = Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
+      releases.unshift({
+        id: Date.now(),
+        name,
+        version,
+        date: "01/01/2027",
+        sizeMb,
+        status: "live",
+        type: "ios",
+        key: `${name.toLowerCase()}/${name}-${version}.ipa`,
+        sha: sha.slice(0, 32),
+        note,
+        downloads: 0
+      });
+      closeUploadModal();
+      renderAll();
+      showToast(`Đã upload ${name} v${version} lên R2 & hiển thị trên Trang chủ!`);
+    }
+
+    // Light / Dark Apple toggle
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const shell = document.getElementById('siteShell');
+      const isDark = shell.classList.toggle('ap-dark');
+      document.getElementById('themeIconMoon').classList.toggle('hidden', isDark);
+      document.getElementById('themeIconSun').classList.toggle('hidden', !isDark);
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

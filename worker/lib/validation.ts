@@ -1,0 +1,162 @@
+import { z } from 'zod';
+
+export const PLATFORMS = ['ios', 'macos', 'windows', 'android', 'web', 'cli', 'lib'] as const;
+export const PROJECT_STATUSES = ['live', 'beta', 'plan', 'draft', 'archived'] as const;
+export const PROJECT_LAYOUTS = ['wide', 'half', 'compact'] as const;
+export const RELEASE_CHANNELS = ['stable', 'beta', 'nightly'] as const;
+export const RELEASE_STATUSES = ['live', 'draft', 'plan'] as const;
+
+export const ALLOWED_MEDIA_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/avif',
+  'image/svg+xml',
+  'image/gif',
+]);
+
+export const MAX_MEDIA_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_DIRECT_RELEASE_BYTES = 95 * 1024 * 1024; // 95 MB
+
+export const loginSchema = z.object({
+  username: z.string().trim().min(1, 'Vui lòng nhập tên đăng nhập').max(128),
+  password: z.string().min(1, 'Vui lòng nhập mật khẩu').max(256),
+});
+
+export const slugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'Slug không được để trống')
+  .max(64, 'Slug tối đa 64 ký tự')
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug chỉ gồm chữ thường, số và dấu gạch ngang');
+
+export const createProjectSchema = z.object({
+  slug: slugSchema,
+  name: z.string().trim().min(1, 'Tên dự án không được để trống').max(100),
+  tagline: z.string().trim().min(1, 'Mô tả ngắn không được để trống').max(400),
+  description_md: z.string().max(50000).optional().default(''),
+  platform: z.enum(PLATFORMS).default('ios'),
+  tags: z.array(z.string().trim().min(1).max(32)).max(12).optional().default([]),
+  status: z.enum(PROJECT_STATUSES).default('live'),
+  layout: z.enum(PROJECT_LAYOUTS).default('half'),
+  featured_in_hero: z.boolean().optional().default(false),
+  repo_url: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => v === '' || /^https?:\/\//i.test(v), 'URL repo phải bắt đầu bằng http:// hoặc https://')
+    .optional()
+    .default(''),
+  license: z.string().trim().max(40).optional().default('MIT'),
+  icon_key: z.string().trim().max(240).optional().default(''),
+  cover_key: z.string().trim().max(240).optional().default(''),
+  accent_gradient: z.string().trim().max(200).optional().default(''),
+  sort_order: z.number().int().min(0).max(100000).optional(),
+  is_visible: z.boolean().optional().default(true),
+});
+
+export const updateProjectSchema = createProjectSchema.partial();
+
+export const reorderProjectsSchema = z.object({
+  orderedIds: z.array(z.number().int().positive()).min(1).max(500),
+});
+
+export const createPlanReleaseSchema = z.object({
+  project_id: z.number().int().positive(),
+  version: z.string().trim().min(1).max(64),
+  channel: z.enum(RELEASE_CHANNELS).default('stable'),
+  status: z.enum(RELEASE_STATUSES).default('plan'),
+  is_latest: z.boolean().default(false),
+  file_name: z.string().trim().max(180).optional().default(''),
+  changelog_md: z.string().max(20000).optional().default(''),
+  released_at: z.string().trim().max(64).optional(),
+});
+
+export const updateReleaseSchema = z.object({
+  version: z.string().trim().min(1).max(64).optional(),
+  channel: z.enum(RELEASE_CHANNELS).optional(),
+  status: z.enum(RELEASE_STATUSES).optional(),
+  is_latest: z.boolean().optional(),
+  changelog_md: z.string().max(20000).optional(),
+  released_at: z.string().trim().max(64).optional(),
+});
+
+export const settingsSchema = z.object({
+  site_name: z.string().trim().min(1).max(80),
+  hero_badge: z.string().trim().max(140),
+  hero_title: z.string().trim().min(1).max(200),
+  hero_subtitle: z.string().trim().max(600),
+  github_url: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Link GitHub phải bắt đầu bằng http:// hoặc https://'),
+  footer_text: z.string().trim().max(240),
+  r2_public_domain: z
+    .string()
+    .trim()
+    .max(200)
+    .refine(
+      (v) => v === '' || /^[a-z0-9.-]+$/i.test(v) || /^https?:\/\/[a-z0-9.-]+$/i.test(v),
+      'Domain R2 không hợp lệ'
+    ),
+});
+
+export const deleteR2ObjectsSchema = z.object({
+  keys: z.array(z.string().min(1).max(300)).min(1).max(100),
+});
+
+export function isSafeR2Key(key: string): boolean {
+  if (!key || key.length > 300) return false;
+  if (key.startsWith('/') || key.endsWith('/')) return false;
+  if (key.includes('..') || key.includes('\\') || key.includes('//')) return false;
+  if (/[\x00-\x1f\x7f]/.test(key)) return false;
+  return /^[a-zA-Z0-9._/-]+$/.test(key);
+}
+
+export function sanitizeFileName(rawName: string): string {
+  const base = rawName.split(/[\\/]/).pop() ?? 'artifact.bin';
+  const cleaned = base
+    .normalize('NFKD')
+    .replace(/[^\w.\-+]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^\.+/, '');
+  return cleaned.slice(0, 140) || 'artifact.bin';
+}
+
+export function buildSafeReleaseKey(projectSlug: string, fileName: string): string {
+  const safeSlug = projectSlug.toLowerCase().replace(/[^a-z0-9-]/g, '');
+  const safeFile = sanitizeFileName(fileName);
+  const key = `${safeSlug}/${safeFile}`;
+  if (!isSafeR2Key(key)) {
+    throw new Error('Invalid R2 object key');
+  }
+  return key;
+}
+
+export function buildSafeMediaKey(projectSlug: string, kind: 'icon' | 'cover' | 'screenshot', ext: string): string {
+  const safeSlug = projectSlug.toLowerCase().replace(/[^a-z0-9-]/g, '') || 'general';
+  const safeExt = ext.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+  const rand = crypto.randomUUID().slice(0, 8);
+  const key = `media/${safeSlug}/${kind}-${Date.now()}-${rand}.${safeExt}`;
+  if (!isSafeR2Key(key)) {
+    throw new Error('Invalid media R2 key');
+  }
+  return key;
+}
+
+export function extFromMime(mime: string, fallbackName: string): string {
+  const map: Record<string, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp',
+    'image/avif': 'avif',
+    'image/svg+xml': 'svg',
+    'image/gif': 'gif',
+  };
+  if (map[mime]) return map[mime];
+  const dot = fallbackName.lastIndexOf('.');
+  if (dot > 0) return fallbackName.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+  return 'png';
+}

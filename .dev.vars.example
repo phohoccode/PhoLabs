@@ -1,0 +1,8 @@
+# Local development secrets (copy to .dev.vars — NEVER commit .dev.vars to Git)
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=change-me-strong-password
+# Prefer ADMIN_PASSWORD_HASH (PBKDF2-SHA256) in production:
+# Format: pbkdf2_sha256$100000$<hex-salt>$<hex-derived-key>
+# ADMIN_PASSWORD_HASH=
+SESSION_SECRET=replace-with-64-hex-chars-random-secret
+CI_TOKEN=replace-with-random-ci-bearer-token
