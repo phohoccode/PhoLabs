@@ -33,7 +33,8 @@ import { GradientPicker } from '@/components/admin/GradientPicker';
 import { ProjectLivePreview } from '@/components/admin/ProjectLivePreview';
 import { api, ApiError } from '@/lib/api';
 import type { Platform, Project, ProjectLayout, ProjectStatus } from '@/lib/types';
-import { platformLabel, projectStatusMeta, slugify } from '@/lib/format';
+import { platformLabel, projectStatusMeta, slugify, formatBytes } from '@/lib/format';
+import { optimizeImageForUpload } from '@/lib/imageOptimize';
 import { useToast } from '@/context/ToastContext';
 import type { AdminOutletContext } from './AdminLayout';
 
@@ -222,16 +223,20 @@ export function AdminProjectsTab() {
       return;
     }
     setUploadingMedia(kind);
-    setUploadStatusText(kind === 'icon' ? 'Đang tải biểu tượng…' : 'Đang tải ảnh bìa…');
+    setUploadStatusText(kind === 'icon' ? 'Đang tối ưu & tải biểu tượng…' : 'Đang tối ưu & tải ảnh bìa…');
     try {
       const slug = form.slug || slugify(form.name) || 'project';
-      const uploaded = await api.uploadMedia(file, slug, kind);
+      const opt = await optimizeImageForUpload(file, kind);
+      const uploaded = await api.uploadMedia(opt.file, slug, kind);
       setForm((prev) =>
         kind === 'icon'
           ? { ...prev, icon_key: uploaded.key, icon_url: uploaded.url }
           : { ...prev, cover_key: uploaded.key, cover_url: uploaded.url }
       );
-      showToast(`Đã tải lên ${kind === 'icon' ? 'biểu tượng' : 'ảnh bìa'}`);
+      const sizeNote = opt.converted
+        ? `${formatBytes(opt.originalSize)} → ${formatBytes(opt.optimizedSize)}`
+        : formatBytes(uploaded.size);
+      showToast(`Đã tải lên ${kind === 'icon' ? 'biểu tượng' : 'ảnh bìa'}`, sizeNote);
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'Tải ảnh thất bại.');
     } finally {
@@ -260,22 +265,47 @@ export function AdminProjectsTab() {
     if (queue.length === 0) return;
 
     setUploadingMedia('screenshot');
+    setUploadStatusText(`Đang tối ưu & tải 0/${queue.length} ảnh…`);
     try {
       const slug = form.slug || slugify(form.name) || 'project';
-      const uploadedKeys: string[] = [];
-      const uploadedUrls: string[] = [];
-      for (let i = 0; i < queue.length; i++) {
-        setUploadStatusText(`Đang tải ${i + 1}/${queue.length} ảnh…`);
-        const res = await api.uploadMedia(queue[i], slug, 'screenshot');
-        uploadedKeys.push(res.key);
-        uploadedUrls.push(res.url);
-      }
+      const results = new Array<{ key: string; url: string; orig: number; opt: number }>(queue.length);
+      let nextIdx = 0;
+      let completed = 0;
+      const concurrency = Math.min(4, queue.length);
+
+      const worker = async () => {
+        while (nextIdx < queue.length) {
+          const i = nextIdx++;
+          const opt = await optimizeImageForUpload(queue[i], 'screenshot');
+          const res = await api.uploadMedia(opt.file, slug, 'screenshot');
+          results[i] = {
+            key: res.key,
+            url: res.url,
+            orig: opt.originalSize,
+            opt: opt.optimizedSize,
+          };
+          completed += 1;
+          setUploadStatusText(`Đang tối ưu & tải ${completed}/${queue.length} ảnh…`);
+        }
+      };
+
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+      const uploadedKeys = results.map((r) => r.key);
+      const uploadedUrls = results.map((r) => r.url);
+      const totalOrig = results.reduce((s, r) => s + r.orig, 0);
+      const totalOpt = results.reduce((s, r) => s + r.opt, 0);
+
       setForm((prev) => ({
         ...prev,
         screenshot_keys: [...prev.screenshot_keys, ...uploadedKeys],
         screenshot_urls: [...prev.screenshot_urls, ...uploadedUrls],
       }));
-      showToast(`Đã thêm ${uploadedKeys.length} ảnh giao diện`);
+      const savedNote =
+        totalOpt < totalOrig
+          ? `${formatBytes(totalOrig)} → ${formatBytes(totalOpt)}`
+          : formatBytes(totalOpt);
+      showToast(`Đã thêm ${uploadedKeys.length} ảnh giao diện`, savedNote);
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'Tải ảnh giao diện thất bại.');
     } finally {

@@ -195,15 +195,19 @@ export const api = {
       body: JSON.stringify({ orderedIds }),
     }),
 
-  // Admin media
+  // Admin media (fast raw-binary upload; skips FormData multipart overhead)
   uploadMedia: (file: File, slug: string, kind: 'icon' | 'cover' | 'screenshot') => {
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('slug', slug || 'general');
-    fd.append('kind', kind);
-    return request<{ key: string; url: string; size: number }>('/api/admin/media', {
+    const qs = new URLSearchParams({
+      slug: slug || 'general',
+      kind,
+      name: file.name || `${kind}.webp`,
+    });
+    return request<{ key: string; url: string; size: number }>(`/api/admin/media?${qs.toString()}`, {
       method: 'POST',
-      body: fd,
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+      },
+      body: file,
     });
   },
 

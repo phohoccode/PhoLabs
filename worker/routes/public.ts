@@ -224,6 +224,17 @@ publicRoutes.get('/media/*', async (c) => {
     return c.json({ error: 'Đường dẫn hình ảnh không hợp lệ.' }, 400);
   }
 
+  // Check Cloudflare Edge Cache first (immutable keys)
+  const edgeCache =
+    typeof caches !== 'undefined' && 'default' in caches
+      ? (caches as unknown as { default: Cache }).default
+      : null;
+  const cacheKey = new Request(c.req.url, { method: 'GET' });
+  if (edgeCache) {
+    const cached = await edgeCache.match(cacheKey).catch(() => undefined);
+    if (cached) return cached;
+  }
+
   const object = await c.env.RELEASES_BUCKET.get(key);
   if (!object) {
     return c.json({ error: 'Không tìm thấy hình ảnh.' }, 404);
@@ -240,5 +251,10 @@ publicRoutes.get('/media/*', async (c) => {
   headers.set('Content-Length', String(object.size));
   headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   headers.set('X-Content-Type-Options', 'nosniff');
-  return new Response(object.body, { headers });
+
+  const response = new Response(object.body, { headers });
+  if (edgeCache) {
+    c.executionCtx.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => {}));
+  }
+  return response;
 });

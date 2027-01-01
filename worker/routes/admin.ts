@@ -885,38 +885,58 @@ adminRoutes.post('/projects/reorder', async (c) => {
 
 // =========================================================================
 // MEDIA UPLOAD (Icon / Cover / Screenshot -> R2)
+// Supports both fast raw-binary upload (Content-Type: image/*) and multipart/form-data
 // =========================================================================
 adminRoutes.post('/media', async (c) => {
-  const form = await c.req.formData();
-  const file = form.get('file');
-  const slug = String(form.get('slug') || 'general').trim().toLowerCase();
-  const rawKind = String(form.get('kind') || 'cover');
-  const kind: 'icon' | 'cover' | 'screenshot' =
-    rawKind === 'icon' || rawKind === 'screenshot' ? rawKind : 'cover';
+  const rawContentType = (c.req.header('content-type') || '').split(';')[0].trim().toLowerCase();
+  let slug = 'general';
+  let kind: 'icon' | 'cover' | 'screenshot' = 'cover';
+  let mime = '';
+  let fileName = 'image.webp';
+  let body: ArrayBuffer;
 
-  if (!(file instanceof File)) {
-    return c.json({ error: 'Vui lòng chọn tệp hình ảnh.' }, 400);
+  if (ALLOWED_MEDIA_MIMES.has(rawContentType)) {
+    // Fast raw-binary path (skips FormData multipart boundary parsing)
+    slug = String(c.req.query('slug') || 'general').trim().toLowerCase();
+    const rawKind = String(c.req.query('kind') || 'cover');
+    kind = rawKind === 'icon' || rawKind === 'screenshot' ? rawKind : 'cover';
+    mime = rawContentType;
+    fileName = String(c.req.query('name') || 'image').trim() || 'image';
+    body = await c.req.arrayBuffer();
+  } else {
+    const form = await c.req.formData();
+    const file = form.get('file');
+    slug = String(form.get('slug') || 'general').trim().toLowerCase();
+    const rawKind = String(form.get('kind') || 'cover');
+    kind = rawKind === 'icon' || rawKind === 'screenshot' ? rawKind : 'cover';
+
+    if (!(file instanceof File)) {
+      return c.json({ error: 'Vui lòng chọn tệp hình ảnh.' }, 400);
+    }
+    mime = file.type.toLowerCase();
+    fileName = file.name;
+    body = await file.arrayBuffer();
   }
-  if (file.size <= 0 || file.size > MAX_MEDIA_BYTES) {
+
+  if (body.byteLength <= 0 || body.byteLength > MAX_MEDIA_BYTES) {
     return c.json({ error: 'Kích thước ảnh phải nhỏ hơn 10 MB.' }, 400);
   }
-  if (!ALLOWED_MEDIA_MIMES.has(file.type)) {
-    return c.json({ error: `Định dạng ảnh không được hỗ trợ (${file.type || 'không xác định'}).` }, 400);
+  if (!ALLOWED_MEDIA_MIMES.has(mime)) {
+    return c.json({ error: `Định dạng ảnh không được hỗ trợ (${mime || 'không xác định'}).` }, 400);
   }
 
-  const ext = extFromMime(file.type, file.name);
+  const ext = extFromMime(mime, fileName);
   const key = buildSafeMediaKey(slug, kind, ext);
-  const body = await file.arrayBuffer();
 
   await c.env.RELEASES_BUCKET.put(key, body, {
     httpMetadata: {
-      contentType: file.type,
+      contentType: mime,
       cacheControl: 'public, max-age=31536000, immutable',
     },
   });
 
-  logInfo('media_uploaded', { key, size: file.size, type: file.type, user: c.get('adminUser') });
-  return c.json({ key, url: `/api/media/${key}`, size: file.size }, 201);
+  logInfo('media_uploaded', { key, size: body.byteLength, type: mime, user: c.get('adminUser') });
+  return c.json({ key, url: `/api/media/${key}`, size: body.byteLength }, 201);
 });
 
 // =========================================================================
