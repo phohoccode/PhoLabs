@@ -36,6 +36,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   });
 
   if (!res.ok) {
+    if (res.status === 401 && url.startsWith('/api/admin/') && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pholabs:admin-unauthorized'));
+    }
     let msg = `Yêu cầu thất bại (${res.status})`;
     try {
       const data = (await res.json()) as { error?: string };

@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { Context, Next } from 'hono';
 
 export const SESSION_COOKIE_NAME = 'phohoccode_session';
-export const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days (with sliding refresh)
 
 const MAX_FAILED_ATTEMPTS = 8;
 const RATE_WINDOW_SECONDS = 15 * 60; // 15 minutes
@@ -279,13 +279,23 @@ export async function requireAdmin(
 ) {
   const token = readCookie(c.req.header('cookie'), SESSION_COOKIE_NAME);
   if (!token || !c.env.SESSION_SECRET) {
-    return c.json({ error: 'Unauthorized' }, 401);
+    return c.json({ error: 'Phiên đăng nhập quản trị đã hết hạn. Vui lòng đăng nhập lại.' }, 401);
   }
   const session = await verifySessionToken(token, c.env.SESSION_SECRET);
   if (!session) {
-    return c.json({ error: 'Unauthorized' }, 401);
+    return c.json({ error: 'Phiên đăng nhập quản trị đã hết hạn. Vui lòng đăng nhập lại.' }, 401);
   }
   c.set('adminUser', session.sub);
+
+  // Sliding session renewal: automatically extend cookie when less than half TTL remains
+  const now = Math.floor(Date.now() / 1000);
+  if (session.exp - now < SESSION_TTL_SECONDS / 2) {
+    const refreshed = await createSessionToken(session.sub, c.env.SESSION_SECRET);
+    c.header('Set-Cookie', buildSessionCookie(refreshed, isHttpsRequest(c.req.raw)), {
+      append: true,
+    });
+  }
+
   await next();
 }
 

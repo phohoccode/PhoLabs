@@ -28,6 +28,7 @@ interface UiDialogProps {
   children: ReactNode;
   maxWidthClass?: string;
   fullscreen?: boolean;
+  zIndexClass?: string;
 }
 
 export function UiDialog({
@@ -40,15 +41,16 @@ export function UiDialog({
   children,
   maxWidthClass = 'max-w-xl',
   fullscreen = false,
+  zIndexClass = 'z-50',
 }: UiDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogBackdrop className="animate-dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px]" />
+      <DialogBackdrop className={`animate-dialog-backdrop fixed inset-0 ${zIndexClass} bg-black/50 backdrop-blur-[3px]`} />
       <DialogContent
         className={
           fullscreen
-            ? 'animate-fade-in fixed inset-0 z-50 m-0 w-screen h-[100dvh] max-w-none max-h-none flex flex-col overflow-hidden bg-[var(--ap-bg)] text-[var(--ap-text)] outline-none'
-            : `animate-dialog-content fixed inset-0 m-auto h-fit z-50 w-[calc(100vw-2rem)] ${maxWidthClass} max-h-[88vh] flex flex-col overflow-hidden rounded-[22px] border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-2xl outline-none`
+            ? `animate-fade-in fixed inset-0 ${zIndexClass} m-0 w-screen h-[100dvh] max-w-none max-h-none flex flex-col overflow-hidden bg-[var(--ap-bg)] text-[var(--ap-text)] outline-none`
+            : `animate-dialog-content fixed inset-0 m-auto h-fit ${zIndexClass} w-[calc(100vw-2rem)] ${maxWidthClass} max-h-[88vh] flex flex-col overflow-hidden rounded-[22px] border border-[var(--ap-border-strong)] bg-[var(--ap-card-strong)] text-[var(--ap-text)] shadow-2xl outline-none`
         }
       >
         {/* Fixed Header */}

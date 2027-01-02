@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ExternalLink,
   FolderKanban,
   HardDrive,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   MessageSquareText,
@@ -14,6 +15,7 @@ import {
   Star,
   Sun,
   Tags,
+  User,
   Users,
   X,
 } from 'lucide-react';
@@ -21,6 +23,10 @@ import { api, ApiError } from '@/lib/api';
 import type { AdminOverview } from '@/lib/types';
 import { PhoLabsLogo } from '@/components/PhoLabsLogo';
 import { PwaInstallButton } from '@/components/PwaInstallButton';
+import { UiButton } from '@/components/ui/UiButton';
+import { UiDialog } from '@/components/ui/UiDialog';
+import { UiInput } from '@/components/ui/UiInput';
+import { UiPasswordInput } from '@/components/ui/UiPasswordInput';
 import { useTheme } from '@/context/ThemeContext';
 import { useToast } from '@/context/ToastContext';
 
@@ -87,6 +93,19 @@ export function AdminLayout() {
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Inline quick re-login modal (prevents losing unsaved form work if session expires)
+  const [reauthOpen, setReauthOpen] = useState(false);
+  const [reauthUser, setReauthUser] = useState('');
+  const [reauthPass, setReauthPass] = useState('');
+  const [reauthError, setReauthError] = useState('');
+  const [reauthSubmitting, setReauthSubmitting] = useState(false);
+
+  const openReauthModal = useCallback(() => {
+    setReauthUser((prev) => prev || overview?.adminUser || '');
+    setReauthError('');
+    setReauthOpen(true);
+  }, [overview?.adminUser]);
+
   const refreshOverview = useCallback(async () => {
     try {
       const data = await api.getAdminOverview();
@@ -127,6 +146,45 @@ export function AdminLayout() {
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  // Listen for any 401 from /api/admin/* while already inside the dashboard
+  useEffect(() => {
+    if (!overview) return;
+    const onUnauthorized = () => {
+      openReauthModal();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      api
+        .me()
+        .then((res) => {
+          if (!res.authenticated) openReauthModal();
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('pholabs:admin-unauthorized', onUnauthorized);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pholabs:admin-unauthorized', onUnauthorized);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [overview, openReauthModal]);
+
+  const handleReauthSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setReauthError('');
+    setReauthSubmitting(true);
+    try {
+      await api.login(reauthUser.trim(), reauthPass);
+      setReauthPass('');
+      setReauthOpen(false);
+      showToast('Đã gia hạn phiên đăng nhập', 'Bạn có thể tiếp tục tải ảnh và lưu thay đổi ngay.');
+    } catch (err) {
+      setReauthError(err instanceof ApiError ? err.message : 'Đăng nhập lại thất bại.');
+    } finally {
+      setReauthSubmitting(false);
+    }
+  };
 
   const handleLogout = async () => {
     await api.logout().catch(() => {});
@@ -317,6 +375,66 @@ export function AdminLayout() {
           <Outlet context={{ overview, refreshOverview } satisfies AdminOutletContext} />
         </main>
       </div>
+
+      {/* Inline Quick Re-Login Dialog (preserves open form state on session expiry) */}
+      <UiDialog
+        open={reauthOpen}
+        onOpenChange={setReauthOpen}
+        title="Phiên đăng nhập đã hết hạn"
+        description="Đăng nhập lại để tiếp tục thao tác mà không mất dữ liệu bạn đang nhập."
+        maxWidthClass="max-w-sm"
+        zIndexClass="z-[130]"
+      >
+        <form onSubmit={handleReauthSubmit} className="space-y-4 text-sm">
+          <div>
+            <label htmlFor="reauthUser" className="block font-semibold mb-1.5 text-[var(--ap-text)]">
+              Tên đăng nhập
+            </label>
+            <UiInput
+              id="reauthUser"
+              required
+              autoComplete="username"
+              value={reauthUser}
+              onValueChange={setReauthUser}
+              start={<User />}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="reauthPass" className="block font-semibold mb-1.5 text-[var(--ap-text)]">
+              Mật khẩu
+            </label>
+            <UiPasswordInput
+              id="reauthPass"
+              required
+              autoComplete="current-password"
+              placeholder="Nhập lại mật khẩu quản trị"
+              value={reauthPass}
+              onValueChange={setReauthPass}
+              start={<Lock />}
+            />
+          </div>
+
+          {reauthError ? (
+            <div
+              role="alert"
+              className="px-3 py-2 rounded-xl text-xs font-medium"
+              style={{ background: 'var(--ap-red-bg)', color: 'var(--ap-red)' }}
+            >
+              {reauthError}
+            </div>
+          ) : null}
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--ap-border)]">
+            <UiButton type="button" variant="outline" size="md" onClick={() => setReauthOpen(false)}>
+              Đóng
+            </UiButton>
+            <UiButton type="submit" variant="primary" size="md" disabled={reauthSubmitting}>
+              {reauthSubmitting ? 'Đang xác thực…' : 'Đăng nhập lại'}
+            </UiButton>
+          </div>
+        </form>
+      </UiDialog>
     </div>
   );
 }
