@@ -4,6 +4,7 @@ import { Save } from 'lucide-react';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
 import { UiTextarea } from '@/components/ui/UiTextarea';
+import { UiSwitch } from '@/components/ui/UiControls';
 import { api, ApiError } from '@/lib/api';
 import type { SiteSettings } from '@/lib/types';
 import { useToast } from '@/context/ToastContext';
@@ -120,6 +121,70 @@ export function AdminSettingsTab() {
           value={settings.footer_text}
           onValueChange={(v) => setSettings({ ...settings, footer_text: v })}
         />
+      </div>
+
+      {/* Homepage Layout Customization */}
+      <div className="pt-4 border-t border-[var(--ap-border)] space-y-3.5">
+        <div>
+          <h3 className="text-base font-bold">Tùy biến bố cục Trang chủ</h3>
+          <p className="text-[13px] text-[var(--ap-muted)] mt-0.5">
+            Bật hoặc tắt các khu vực hiển thị trên Trang chủ và thanh điều hướng.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+            <UiSwitch
+              checked={settings.home_show_categories !== '0'}
+              onChange={(checked) =>
+                setSettings({ ...settings, home_show_categories: checked ? '1' : '0' })
+              }
+              label="Hiển thị bộ lọc & kệ Thể loại"
+            />
+            <p className="text-xs text-[var(--ap-muted)] mt-1.5 pl-12">
+              Hiện thanh lọc thể loại và các nhóm ứng dụng theo thể loại trên Trang chủ.
+            </p>
+          </div>
+
+          <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+            <UiSwitch
+              checked={settings.home_show_top_downloads !== '0'}
+              onChange={(checked) =>
+                setSettings({ ...settings, home_show_top_downloads: checked ? '1' : '0' })
+              }
+              label="Hiển thị mục Tải nhiều nhất"
+            />
+            <p className="text-xs text-[var(--ap-muted)] mt-1.5 pl-12">
+              Bảng xếp hạng các ứng dụng có lượt tải cao nhất.
+            </p>
+          </div>
+
+          <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+            <UiSwitch
+              checked={settings.home_show_top_rated !== '0'}
+              onChange={(checked) =>
+                setSettings({ ...settings, home_show_top_rated: checked ? '1' : '0' })
+              }
+              label="Hiển thị mục Đánh giá cao nhất"
+            />
+            <p className="text-xs text-[var(--ap-muted)] mt-1.5 pl-12">
+              Bảng xếp hạng theo điểm đánh giá trung bình từ người dùng.
+            </p>
+          </div>
+
+          <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+            <UiSwitch
+              checked={settings.sidebar_hide_empty_platforms === '1'}
+              onChange={(checked) =>
+                setSettings({ ...settings, sidebar_hide_empty_platforms: checked ? '1' : '0' })
+              }
+              label="Ẩn nền tảng chưa có ứng dụng"
+            />
+            <p className="text-xs text-[var(--ap-muted)] mt-1.5 pl-12">
+              Chỉ hiển thị các thiết bị / nền tảng đang có ít nhất 1 ứng dụng công khai.
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="flex justify-end pt-3 border-t border-[var(--ap-border)]">

@@ -1,4 +1,4 @@
-import type { Platform, ProjectStatus, Release, ReleaseStatus } from './types';
+import type { CategoryItem, Platform, PlatformItem, ProjectStatus, Release, ReleaseStatus } from './types';
 
 export function hasDownloadSource(rel?: Pick<Release, 'r2_key' | 'external_url'> | null): boolean {
   if (!rel) return false;
@@ -35,7 +35,14 @@ export function formatDate(iso: string): string {
   }).format(date);
 }
 
-export function platformLabel(platform: Platform | string): string {
+export function platformLabel(
+  platform: Platform | string,
+  platforms?: Pick<PlatformItem, 'slug' | 'short_label' | 'name'>[]
+): string {
+  if (platforms?.length) {
+    const found = platforms.find((p) => p.slug === platform);
+    if (found) return found.short_label || found.name;
+  }
   const map: Record<string, string> = {
     ios: 'iOS',
     macos: 'macOS',
@@ -46,6 +53,25 @@ export function platformLabel(platform: Platform | string): string {
     lib: 'Thư viện',
   };
   return map[platform] ?? platform;
+}
+
+export function categoryLabel(
+  categorySlug: string,
+  categories?: Pick<CategoryItem, 'slug' | 'name'>[]
+): string {
+  if (categories?.length) {
+    const found = categories.find((c) => c.slug === categorySlug);
+    if (found) return found.name;
+  }
+  const map: Record<string, string> = {
+    utilities: 'Tiện ích',
+    'photo-video': 'Ảnh & Video',
+    productivity: 'Năng suất',
+    security: 'Bảo mật',
+    developer: 'Lập trình',
+    system: 'Hệ thống',
+  };
+  return map[categorySlug] ?? categorySlug;
 }
 
 export function projectStatusMeta(status: ProjectStatus | string): {

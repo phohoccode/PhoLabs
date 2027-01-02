@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import {
+  getCategories,
+  getPlatforms,
   getProjectRatingStatsMap,
   getSiteSettings,
   type ProjectRow,
@@ -23,8 +25,10 @@ function applyR2HttpMetadata(headers: Headers, object: R2Object) {
 export const publicRoutes = new Hono<{ Bindings: Env }>();
 
 publicRoutes.get('/site', async (c) => {
-  const [settings, projectsRes, latestReleasesRes, metricsRes, ratingsMap] = await Promise.all([
+  const [settings, platforms, categories, projectsRes, latestReleasesRes, metricsRes, ratingsMap] = await Promise.all([
     getSiteSettings(c.env.DB),
+    getPlatforms(c.env.DB, { onlyVisible: true }),
+    getCategories(c.env.DB, { onlyVisible: true }),
     c.env.DB.prepare(
       `SELECT * FROM projects
        WHERE is_visible = 1 AND status != 'draft'
@@ -74,6 +78,8 @@ publicRoutes.get('/site', async (c) => {
   c.header('Cache-Control', 'public, max-age=15');
   return c.json({
     settings,
+    platforms,
+    categories,
     projects,
     heroProjects,
     metrics: {
@@ -97,7 +103,7 @@ publicRoutes.get('/projects/:slug', async (c) => {
     return c.json({ error: 'Không tìm thấy dự án.' }, 404);
   }
 
-  const [releasesRes, settings] = await Promise.all([
+  const [releasesRes, settings, platforms, categories] = await Promise.all([
     c.env.DB.prepare(
       `SELECT * FROM releases
        WHERE project_id = ? AND status IN ('live', 'plan')
@@ -106,10 +112,14 @@ publicRoutes.get('/projects/:slug', async (c) => {
       .bind(project.id)
       .all<ReleaseRow>(),
     getSiteSettings(c.env.DB),
+    getPlatforms(c.env.DB, { onlyVisible: true }),
+    getCategories(c.env.DB, { onlyVisible: true }),
   ]);
 
   return c.json({
     settings,
+    platforms,
+    categories,
     project: serializeProject(project),
     releases: releasesRes.results,
   });

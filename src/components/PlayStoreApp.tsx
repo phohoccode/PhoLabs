@@ -1,14 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import {
-  Download,
-  Laptop,
-  Monitor,
-  Search,
-  Smartphone,
-  Star,
-  Terminal,
-  X,
-} from 'lucide-react';
+import { ChevronRight, Download, Search, Star, X } from 'lucide-react';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
 import { UiTabs, type UiTabOption } from '@/components/ui/UiTabs';
@@ -21,8 +12,17 @@ import { GoogleAuthButton } from '@/components/GoogleAuthButton';
 import { AppIconSvg } from '@/components/AppIconSvg';
 import { AppPreview16x9 } from '@/components/AppPreview16x9';
 import { Reveal } from '@/components/Motion';
-import type { Project, PublicUser, ReleaseWithProject, SiteSettings } from '@/lib/types';
+import { getTaxonomyIcon } from '@/lib/taxonomyIcons';
+import type {
+  CategoryItem,
+  PlatformItem,
+  Project,
+  PublicUser,
+  ReleaseWithProject,
+  SiteSettings,
+} from '@/lib/types';
 import {
+  categoryLabel,
   formatBytes,
   formatDate,
   isLiveDownloadable,
@@ -34,6 +34,8 @@ import { renderSafeMarkdown } from '@/lib/markdown';
 
 export interface PlayStoreAppProps {
   settings: SiteSettings;
+  platforms?: PlatformItem[];
+  categories?: CategoryItem[];
   projects: Project[];
   releases: ReleaseWithProject[];
   totalProjects: number;
@@ -42,16 +44,7 @@ export interface PlayStoreAppProps {
   initialUser?: PublicUser | null;
 }
 
-type PlatformFilter = 'all' | 'ios' | 'macos' | 'windows' | 'web-cli';
 type ReleaseStatusFilter = 'all' | 'live' | 'plan';
-
-const DEVICE_CHIPS: { id: PlatformFilter; label: string; icon?: typeof Smartphone }[] = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'ios', label: 'iPhone / iOS', icon: Smartphone },
-  { id: 'macos', label: 'macOS', icon: Laptop },
-  { id: 'windows', label: 'Windows', icon: Monitor },
-  { id: 'web-cli', label: 'Web / CLI', icon: Terminal },
-];
 
 const RELEASE_STATUS_TABS: readonly UiTabOption<ReleaseStatusFilter>[] = [
   { value: 'all', label: 'Tất cả' },
@@ -61,29 +54,43 @@ const RELEASE_STATUS_TABS: readonly UiTabOption<ReleaseStatusFilter>[] = [
 
 function PlayStoreContent({
   settings,
+  platforms = [],
+  categories = [],
   projects,
   releases,
   altStoreSourceUrl,
 }: PlayStoreAppProps) {
-  const [platform, setPlatform] = useState<PlatformFilter>('all');
+  const [platform, setPlatform] = useState<string>('all');
+  const [category, setCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [releaseStatus, setReleaseStatus] = useState<ReleaseStatusFilter>('all');
   const [activeNav, setActiveNav] = useState<StoreNavKey>('discover');
+
+  const showCategoriesSetting = settings.home_show_categories !== '0';
+  const showTopDownloadsSetting = settings.home_show_top_downloads !== '0';
+  const showTopRatedSetting = settings.home_show_top_rated !== '0';
+  const hideEmptyPlatforms = settings.sidebar_hide_empty_platforms === '1';
 
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
-      const qs = params.get('platform');
+      const qs = params.get('platform')?.trim().toLowerCase();
+      const cat = params.get('category')?.trim().toLowerCase();
       const q = params.get('q');
       if (q) {
         setSearchQuery(q);
       }
       if (tab === 'updates' || window.location.hash === '#releases') {
         setActiveNav('updates');
-      } else if (qs === 'ios' || qs === 'macos' || qs === 'windows' || qs === 'web-cli') {
-        setPlatform(qs);
-        setActiveNav(qs);
+      } else {
+        if (qs && qs !== 'all') {
+          setPlatform(qs);
+          setActiveNav(qs);
+        }
+        if (cat && cat !== 'all') {
+          setCategory(cat);
+        }
       }
     } catch {
       // ignore
@@ -92,6 +99,38 @@ function PlayStoreContent({
 
   const isUpdatesView = activeNav === 'updates';
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+
+  const projectCountByPlatform = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of projects) {
+      counts[p.platform] = (counts[p.platform] ?? 0) + 1;
+    }
+    return counts;
+  }, [projects]);
+
+  const projectCountByCategory = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of projects) {
+      const key = p.category_slug || 'utilities';
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }, [projects]);
+
+  const visiblePlatforms = useMemo(() => {
+    return platforms.filter((p) => {
+      if (!p.is_visible) return false;
+      if (hideEmptyPlatforms) {
+        return (projectCountByPlatform[p.slug] ?? 0) > 0 || platform === p.slug;
+      }
+      return true;
+    });
+  }, [platforms, hideEmptyPlatforms, projectCountByPlatform, platform]);
+
+  const visibleCategories = useMemo(
+    () => categories.filter((c) => c.is_visible),
+    [categories]
+  );
 
   const topDownloaded = useMemo(() => {
     return [...projects]
@@ -110,9 +149,23 @@ function PlayStoreContent({
       .slice(0, 6);
   }, [projects]);
 
+  const categoryShelves = useMemo(() => {
+    if (!showCategoriesSetting) return [];
+    return visibleCategories
+      .filter((c) => c.show_on_home)
+      .map((cat) => ({
+        category: cat,
+        apps: projects
+          .filter((p) => (p.category_slug || 'utilities') === cat.slug)
+          .slice(0, 4),
+      }))
+      .filter((shelf) => shelf.apps.length > 0);
+  }, [visibleCategories, projects, showCategoriesSetting]);
+
   const showDiscoverHighlights =
     !isUpdatesView &&
     platform === 'all' &&
+    category === 'all' &&
     !searchQuery.trim() &&
     projects.length > 0;
 
@@ -125,63 +178,134 @@ function PlayStoreContent({
           ? p.platform === 'web' || p.platform === 'cli' || p.platform === 'lib'
           : p.platform === platform);
       if (!matchPlatform) return false;
+
+      const matchCategory =
+        category === 'all' || (p.category_slug || 'utilities') === category;
+      if (!matchCategory) return false;
+
       if (!q) return true;
-      const hay = [p.name, p.tagline, p.platform, platformLabel(p.platform), ...p.tags]
+      const hay = [
+        p.name,
+        p.tagline,
+        p.platform,
+        platformLabel(p.platform, platforms),
+        p.category_slug,
+        categoryLabel(p.category_slug || 'utilities', categories),
+        ...p.tags,
+      ]
         .join(' ')
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [projects, platform, searchQuery]);
+  }, [projects, platform, category, searchQuery, platforms, categories]);
 
   const filteredReleases = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return releases.filter((r) => {
       if (releaseStatus !== 'all' && r.status !== releaseStatus) return false;
       if (!q) return true;
-      const hay = [r.project_name, r.version, r.changelog_md, platformLabel(r.project_platform)]
+      const hay = [
+        r.project_name,
+        r.version,
+        r.changelog_md,
+        platformLabel(r.project_platform, platforms),
+      ]
         .join(' ')
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [releases, releaseStatus, searchQuery]);
+  }, [releases, releaseStatus, searchQuery, platforms]);
+
+  const syncUrl = (nextPlatform: string, nextCategory: string, nextNav: StoreNavKey) => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tab');
+      url.searchParams.delete('platform');
+      url.searchParams.delete('category');
+      if (nextNav === 'updates') {
+        url.searchParams.set('tab', 'updates');
+      } else {
+        if (nextPlatform !== 'all') url.searchParams.set('platform', nextPlatform);
+        if (nextCategory !== 'all') url.searchParams.set('category', nextCategory);
+      }
+      window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+    } catch {
+      // ignore
+    }
+  };
 
   const handleSidebarNav = (nav: StoreNavKey) => {
     setActiveNav(nav);
     if (nav === 'updates') {
+      syncUrl('all', 'all', 'updates');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     if (nav === 'discover') {
       setPlatform('all');
+      setCategory('all');
+      syncUrl('all', 'all', 'discover');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     setPlatform(nav);
+    syncUrl(nav, category, nav);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSelectPlatformChip = (next: PlatformFilter) => {
+  const handleSelectPlatformChip = (next: string) => {
+    const nextNav = next === 'all' ? 'discover' : next;
     setPlatform(next);
-    setActiveNav(next === 'all' ? 'discover' : next);
+    setActiveNav(nextNav);
+    syncUrl(next, category, nextNav);
   };
 
-  const activePlatformLabel = DEVICE_CHIPS.find((c) => c.id === platform)?.label;
+  const handleSelectCategory = (nextCat: string) => {
+    const nextNav = activeNav === 'updates' ? (platform === 'all' ? 'discover' : platform) : activeNav;
+    setCategory(nextCat);
+    setActiveNav(nextNav);
+    syncUrl(platform, nextCat, nextNav);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  // Sticky Header: Desktop has Search + active filter pill + Google Account.
-  // Mobile (< lg) shows compact platform chips when browsing Discover.
+  const activePlatformLabel =
+    platform === 'all'
+      ? undefined
+      : platform === 'web-cli'
+        ? 'Web / CLI'
+        : platforms.find((p) => p.slug === platform)?.name ?? platformLabel(platform, platforms);
+
+  const activeCategoryObj =
+    category === 'all' ? undefined : categories.find((c) => c.slug === category);
+  const activeCategoryLabel =
+    category === 'all' ? undefined : activeCategoryObj?.name ?? categoryLabel(category, categories);
+
+  const catalogHeading = (() => {
+    if (platform !== 'all' && category !== 'all') {
+      return `${activeCategoryLabel} cho ${activePlatformLabel}`;
+    }
+    if (category !== 'all') {
+      return `Ứng dụng ${activeCategoryLabel}`;
+    }
+    if (platform !== 'all') {
+      return `Ứng dụng cho ${activePlatformLabel}`;
+    }
+    return 'Ứng dụng miễn phí & mã nguồn mở';
+  })();
+
   const topBar = (
     <div className="sticky top-13 lg:top-0 z-20 glass-bar border-b border-[var(--ap-border)]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-1 min-w-0">
-            <div className="w-full max-w-md">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="w-full max-w-md min-w-0">
               <UiInput
                 value={searchQuery}
                 onValueChange={setSearchQuery}
                 placeholder={
                   isUpdatesView
                     ? 'Tìm phiên bản, ứng dụng, ghi chú cập nhật…'
-                    : 'Tìm ứng dụng, tính năng, nền tảng…'
+                    : 'Tìm ứng dụng, thể loại, nền tảng…'
                 }
                 aria-label="Tìm kiếm"
                 start={<Search />}
@@ -199,6 +323,17 @@ function PlayStoreContent({
                 <X className="w-3.5 h-3.5" />
               </button>
             ) : null}
+
+            {!isUpdatesView && category !== 'all' ? (
+              <button
+                type="button"
+                onClick={() => handleSelectCategory('all')}
+                className="hidden lg:inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] hover:opacity-85 cursor-pointer transition-opacity shrink-0"
+              >
+                <span>{activeCategoryLabel}</span>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : null}
           </div>
 
           <div className="hidden lg:flex items-center gap-2.5 shrink-0">
@@ -207,23 +342,35 @@ function PlayStoreContent({
         </div>
 
         {/* Mobile-only platform chips in Discover view */}
-        {!isUpdatesView ? (
+        {!isUpdatesView && visiblePlatforms.length > 0 ? (
           <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {DEVICE_CHIPS.map(({ id, label, icon: Icon }) => {
-              const active = platform === id;
+            <button
+              type="button"
+              onClick={() => handleSelectPlatformChip('all')}
+              className={`h-8.5 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border ${
+                platform === 'all'
+                  ? 'border-[#0071E3] bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] dark:border-[#2997FF]'
+                  : 'border-[var(--ap-border)] bg-[var(--ap-card-strong)] text-[var(--ap-muted)]'
+              }`}
+            >
+              <span>Tất cả</span>
+            </button>
+            {visiblePlatforms.map((plat) => {
+              const Icon = getTaxonomyIcon(plat.icon);
+              const active = platform === plat.slug;
               return (
                 <button
-                  key={id}
+                  key={plat.slug}
                   type="button"
-                  onClick={() => handleSelectPlatformChip(id)}
+                  onClick={() => handleSelectPlatformChip(plat.slug)}
                   className={`h-8.5 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border ${
                     active
                       ? 'border-[#0071E3] bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] dark:border-[#2997FF]'
                       : 'border-[var(--ap-border)] bg-[var(--ap-card-strong)] text-[var(--ap-muted)]'
                   }`}
                 >
-                  {Icon ? <Icon className="w-3.5 h-3.5 shrink-0" /> : null}
-                  <span>{label}</span>
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{plat.name}</span>
                 </button>
               );
             })}
@@ -251,7 +398,9 @@ function PlayStoreContent({
           />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[15px] font-bold text-[var(--ap-text)]">{rel.project_name}</span>
+              <span className="text-[15px] font-bold text-[var(--ap-text)] [overflow-wrap:anywhere]">
+                {rel.project_name}
+              </span>
               <span className="text-xs font-mono tabular px-2 py-0.5 rounded-md bg-[var(--ap-card)] text-[var(--ap-text)]">
                 v{rel.version}
               </span>
@@ -263,7 +412,7 @@ function PlayStoreContent({
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[13px] mt-0.5 tabular text-[var(--ap-muted)]">
-              <span>{platformLabel(rel.project_platform)}</span>
+              <span>{platformLabel(rel.project_platform, platforms)}</span>
               <span>• {formatDate(rel.released_at)}</span>
               {rel.file_size_bytes > 0 ? <span>• {formatBytes(rel.file_size_bytes)}</span> : null}
               {isLive ? <span>• {rel.download_count.toLocaleString('vi-VN')} lượt tải</span> : null}
@@ -272,7 +421,7 @@ function PlayStoreContent({
         </div>
       ),
       content: (
-        <div className="space-y-3 pt-1">
+        <div className="space-y-3 pt-1 min-w-0">
           {rel.changelog_md ? (
             <div
               className="ap-prose text-sm"
@@ -312,30 +461,102 @@ function PlayStoreContent({
       altStoreSourceUrl={altStoreSourceUrl}
       activeNav={activeNav}
       onSelectNav={handleSidebarNav}
+      platforms={platforms}
+      categories={visibleCategories}
+      activeCategory={category}
+      onSelectCategory={handleSelectCategory}
+      projectCountByPlatform={projectCountByPlatform}
+      projectCountByCategory={projectCountByCategory}
+      hideEmptyPlatforms={hideEmptyPlatforms}
       topBar={topBar}
     >
       {!isUpdatesView ? (
-        /* DISCOVER / PLATFORM CATALOG VIEW */
-        <section key={`catalog-${platform}`} id="catalog" className="animate-banner-swap">
+        /* DISCOVER / PLATFORM & CATEGORY CATALOG VIEW */
+        <section key={`catalog-${platform}-${category}`} id="catalog" className="animate-banner-swap min-w-0">
+          {/* Category Filter Pill Strip (App Store / CH Play style) */}
+          {showCategoriesSetting && visibleCategories.length > 0 ? (
+            <div
+              className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-1"
+              aria-label="Lọc theo thể loại"
+            >
+              <button
+                type="button"
+                onClick={() => handleSelectCategory('all')}
+                className={`h-8.5 px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border shrink-0 ${
+                  category === 'all'
+                    ? 'border-[#0071E3] bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] dark:border-[#2997FF]'
+                    : 'border-[var(--ap-border)] bg-[var(--ap-bg-alt)] text-[var(--ap-muted)] hover:text-[var(--ap-text)]'
+                }`}
+              >
+                <span>Tất cả thể loại</span>
+              </button>
+              {visibleCategories.map((cat) => {
+                const Icon = getTaxonomyIcon(cat.icon);
+                const active = category === cat.slug;
+                const count = projectCountByCategory[cat.slug] ?? 0;
+                return (
+                  <button
+                    key={cat.slug}
+                    type="button"
+                    onClick={() => handleSelectCategory(active ? 'all' : cat.slug)}
+                    className={`h-8.5 px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border shrink-0 ${
+                      active
+                        ? 'border-[#0071E3] bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] dark:border-[#2997FF]'
+                        : 'border-[var(--ap-border)] bg-[var(--ap-bg-alt)] text-[var(--ap-muted)] hover:text-[var(--ap-text)]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{cat.name}</span>
+                    {count > 0 ? (
+                      <span className="text-[11px] opacity-65 tabular">{count}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
           <div className="flex items-baseline justify-between gap-3 mb-4">
-            <h1 className="text-xl sm:text-2xl font-bold tight leading-snug">
-              {platform === 'all'
-                ? 'Ứng dụng miễn phí & mã nguồn mở'
-                : `Ứng dụng cho ${activePlatformLabel ?? platform}`}
-            </h1>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold tight leading-snug [overflow-wrap:anywhere]">
+                {catalogHeading}
+              </h1>
+              {activeCategoryObj?.description ? (
+                <p className="text-xs sm:text-sm text-[var(--ap-muted)] mt-0.5 [overflow-wrap:anywhere]">
+                  {activeCategoryObj.description}
+                </p>
+              ) : null}
+            </div>
             <span className="text-[13px] font-medium tabular text-[var(--ap-muted)] shrink-0">
               {filteredProjects.length} kết quả
             </span>
           </div>
 
           {filteredProjects.length === 0 ? (
-            <div className="border-y border-[var(--ap-border)] py-12 text-center space-y-2">
+            <div className="border-y border-[var(--ap-border)] py-12 text-center space-y-3">
               <div className="text-sm font-semibold text-[var(--ap-text)]">
                 Không tìm thấy ứng dụng phù hợp
               </div>
               <p className="text-xs text-[var(--ap-muted)]">
-                Thử đổi bộ lọc trạng thái, nền tảng hoặc từ khóa tìm kiếm khác.
+                Thử đổi bộ lọc thể loại, nền tảng hoặc từ khóa tìm kiếm khác.
               </p>
+              {platform !== 'all' || category !== 'all' || searchQuery.trim() ? (
+                <div>
+                  <UiButton
+                    variant="soft"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setPlatform('all');
+                      setCategory('all');
+                      setActiveNav('discover');
+                      syncUrl('all', 'all', 'discover');
+                    }}
+                  >
+                    Xem tất cả ứng dụng
+                  </UiButton>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -344,12 +565,13 @@ function PlayStoreContent({
                   ? project.latest_release!
                   : null;
                 const st = projectStatusMeta(project.status);
+                const catName = categoryLabel(project.category_slug || 'utilities', categories);
 
                 return (
                   <article
                     key={project.id}
                     style={{ '--stagger-i': idx } as CSSProperties}
-                    className="flat-app-card animate-stagger group flex flex-col"
+                    className="flat-app-card animate-stagger group flex flex-col min-w-0"
                   >
                     {/* Top 16:9 Preview Banner */}
                     <a
@@ -360,8 +582,8 @@ function PlayStoreContent({
                     </a>
 
                     {/* Bottom App Info Area */}
-                    <div className="p-4 flex flex-col gap-2.5 flex-1">
-                      <div className="flex items-center justify-between gap-2.5">
+                    <div className="p-4 flex flex-col gap-2.5 flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2.5 min-w-0">
                         <div className="flex items-center gap-3 min-w-0">
                           <a href={`/projects/${project.slug}`} className="shrink-0">
                             <AppIconSvg
@@ -381,38 +603,30 @@ function PlayStoreContent({
                                 {project.name}
                               </a>
                             </h2>
-                            {/* Single-line clean metadata — never wraps awkwardly */}
+                            {/* Single-line clean metadata */}
                             <div className="flex items-center gap-1.5 text-xs text-[var(--ap-muted)] mt-0.5 tabular whitespace-nowrap overflow-hidden">
-                              <span className="shrink-0">{platformLabel(project.platform)}</span>
+                              <span className="shrink-0">{platformLabel(project.platform, platforms)}</span>
+                              <span>•</span>
+                              <span className="truncate">{catName}</span>
                               {liveRel ? (
-                                <>
-                                  {(project.review_count ?? 0) > 0 ? (
-                                    <>
-                                      <span>•</span>
-                                      <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--ap-text)] shrink-0">
-                                        {(project.avg_rating ?? 0).toFixed(1).replace('.', ',')}
-                                        <Star className="w-3 h-3 fill-current text-[var(--ap-blue)]" />
-                                      </span>
-                                    </>
-                                  ) : null}
-                                  {liveRel.file_size_bytes > 0 ? (
-                                    <>
-                                      <span>•</span>
-                                      <span className="truncate">{formatBytes(liveRel.file_size_bytes)}</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span>•</span>
-                                      <span style={{ color: st.color }} className="font-semibold shrink-0">
-                                        {st.label}
-                                      </span>
-                                    </>
-                                  )}
-                                </>
+                                (project.review_count ?? 0) > 0 ? (
+                                  <>
+                                    <span>•</span>
+                                    <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--ap-text)] shrink-0">
+                                      {(project.avg_rating ?? 0).toFixed(1).replace('.', ',')}
+                                      <Star className="w-3 h-3 fill-current text-[var(--ap-blue)]" />
+                                    </span>
+                                  </>
+                                ) : liveRel.file_size_bytes > 0 ? (
+                                  <>
+                                    <span>•</span>
+                                    <span className="shrink-0">{formatBytes(liveRel.file_size_bytes)}</span>
+                                  </>
+                                ) : null
                               ) : (
                                 <>
                                   <span>•</span>
-                                  <span style={{ color: st.color }} className="font-semibold truncate">
+                                  <span style={{ color: st.color }} className="font-semibold shrink-0">
                                     {st.label}
                                   </span>
                                 </>
@@ -439,7 +653,7 @@ function PlayStoreContent({
                         </div>
                       </div>
 
-                      <p className="text-sm leading-relaxed text-[var(--ap-muted)] line-clamp-2">
+                      <p className="text-sm leading-relaxed text-[var(--ap-muted)] line-clamp-2 [overflow-wrap:anywhere]">
                         {project.tagline}
                       </p>
                     </div>
@@ -449,150 +663,252 @@ function PlayStoreContent({
             </div>
           )}
 
-          {/* APP STORE STYLE FLAT 2-SECTION ROWS: MOST DOWNLOADED & TOP RATED (2 cols desktop, 1 col mobile) */}
+          {/* CUSTOMIZABLE HOMEPAGE SECTIONS: CATEGORY SHELVES + TOP DOWNLOADS + TOP RATED */}
           {showDiscoverHighlights ? (
             <div className="mt-10 space-y-10">
-              {/* ROW 1: MOST DOWNLOADED */}
-              <Reveal>
-                <section aria-label="Tải nhiều nhất">
-                  <h2 className="text-lg sm:text-xl font-bold tight text-[var(--ap-text)] mb-4">
-                    Tải nhiều nhất
-                  </h2>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
-                    {topDownloaded.map((app) => {
-                      const liveRel = isLiveDownloadable(app.latest_release)
-                        ? app.latest_release!
-                        : null;
-                      const downloads = app.total_downloads ?? 0;
-
-                      return (
-                        <div
-                          key={app.id}
-                          className="group py-3 flex items-center justify-between gap-4 hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors"
+              {/* CATEGORY SHELVES (App Store / CH Play style) */}
+              {categoryShelves.map(({ category: cat, apps }) => {
+                const CatIcon = getTaxonomyIcon(cat.icon);
+                return (
+                  <Reveal key={cat.slug}>
+                    <section aria-label={cat.name}>
+                      <div className="flex items-center justify-between gap-3 mb-4">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-8 h-8 rounded-xl bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] flex items-center justify-center shrink-0">
+                            <CatIcon className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <h2 className="text-lg sm:text-xl font-bold tight text-[var(--ap-text)] truncate">
+                              {cat.name}
+                            </h2>
+                            {cat.description ? (
+                              <p className="text-xs text-[var(--ap-muted)] truncate">
+                                {cat.description}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectCategory(cat.slug)}
+                          className="inline-flex items-center gap-1 text-xs sm:text-[13px] font-semibold text-[var(--ap-blue)] hover:opacity-80 cursor-pointer transition-opacity shrink-0"
                         >
-                          <a
-                            href={`/projects/${app.slug}`}
-                            className="flex items-center gap-3.5 min-w-0 flex-1"
-                          >
-                            <AppIconSvg
-                              name={app.name}
-                              slug={app.slug}
-                              iconUrl={app.icon_url}
-                              accentGradient={app.accent_gradient}
-                              size="md"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="text-[15px] leading-[18px] font-medium text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
-                                {app.name}
-                              </div>
-                              <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1">
-                                {app.tagline}
-                              </div>
-                              <div className="text-xs text-[var(--ap-muted)] mt-0.5 tabular">
-                                {downloads > 0
-                                  ? `${downloads.toLocaleString('vi-VN')} lượt tải • ${platformLabel(app.platform)}`
-                                  : `Sắp ra mắt • ${platformLabel(app.platform)}`}
-                              </div>
-                            </div>
-                          </a>
+                          <span>Xem tất cả</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
 
-                          <div className="shrink-0">
-                            {liveRel ? (
-                              <UiButton
-                                variant="soft"
-                                size="sm"
-                                href={`/api/download/${liveRel.id}`}
-                              rel="nofollow"
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
+                        {apps.map((app) => {
+                          const liveRel = isLiveDownloadable(app.latest_release)
+                            ? app.latest_release!
+                            : null;
+                          const st = projectStatusMeta(app.status);
+
+                          return (
+                            <div
+                              key={app.id}
+                              className="group py-3 flex items-center justify-between gap-4 hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors min-w-0"
+                            >
+                              <a
+                                href={`/projects/${app.slug}`}
+                                className="flex items-center gap-3.5 min-w-0 flex-1"
                               >
-                                Tải về
-                              </UiButton>
-                            ) : (
-                              <UiButton variant="soft" size="sm" href={`/projects/${app.slug}`}>
-                                Xem
-                              </UiButton>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              </Reveal>
-
-              {/* ROW 2: TOP RATED */}
-              <Reveal>
-                <section aria-label="Đánh giá cao nhất">
-                  <h2 className="text-lg sm:text-xl font-bold tight text-[var(--ap-text)] mb-4">
-                    Đánh giá cao nhất
-                  </h2>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
-                    {topRated.map((app) => {
-                      const hasReviews = (app.review_count ?? 0) > 0;
-                      const avg = app.avg_rating ?? 0;
-
-                      return (
-                        <div
-                          key={app.id}
-                          className="group py-3 flex items-center justify-between gap-4 hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors"
-                        >
-                          <a
-                            href={`/projects/${app.slug}`}
-                            className="flex items-center gap-3.5 min-w-0 flex-1"
-                          >
-                            <AppIconSvg
-                              name={app.name}
-                              slug={app.slug}
-                              iconUrl={app.icon_url}
-                              accentGradient={app.accent_gradient}
-                              size="md"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="text-[15px] leading-[18px] font-medium text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
-                                {app.name}
-                              </div>
-                              <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1">
-                                {app.tagline}
-                              </div>
-                              <div className="flex items-center gap-1.5 text-xs text-[var(--ap-muted)] mt-0.5 tabular">
-                                {hasReviews ? (
-                                  <>
-                                    <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--ap-text)]">
-                                      <span>{avg.toFixed(1).replace('.', ',')}</span>
-                                      <Star className="w-3 h-3 fill-[var(--ap-blue)] text-[var(--ap-blue)]" />
+                                <AppIconSvg
+                                  name={app.name}
+                                  slug={app.slug}
+                                  iconUrl={app.icon_url}
+                                  accentGradient={app.accent_gradient}
+                                  size="md"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-[15px] leading-[18px] font-medium text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
+                                    {app.name}
+                                  </div>
+                                  <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1 [overflow-wrap:anywhere]">
+                                    {app.tagline}
+                                  </div>
+                                  <div className="text-xs text-[var(--ap-muted)] mt-0.5 tabular truncate">
+                                    {platformLabel(app.platform, platforms)} •{' '}
+                                    <span style={{ color: st.color }} className="font-medium">
+                                      {st.label}
                                     </span>
-                                    <span>•</span>
-                                    <span>{(app.review_count ?? 0).toLocaleString('vi-VN')} đánh giá</span>
-                                  </>
+                                  </div>
+                                </div>
+                              </a>
+
+                              <div className="shrink-0">
+                                {liveRel ? (
+                                  <UiButton
+                                    variant="soft"
+                                    size="sm"
+                                    href={`/api/download/${liveRel.id}`}
+                                    rel="nofollow"
+                                  >
+                                    Tải về
+                                  </UiButton>
                                 ) : (
-                                  <span>Chưa có đánh giá</span>
+                                  <UiButton variant="soft" size="sm" href={`/projects/${app.slug}`}>
+                                    Xem
+                                  </UiButton>
                                 )}
-                                <span>•</span>
-                                <span>{platformLabel(app.platform)}</span>
                               </div>
                             </div>
-                          </a>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  </Reveal>
+                );
+              })}
 
-                          <div className="shrink-0">
-                            <UiButton variant="soft" size="sm" href={`/projects/${app.slug}#reviews`}>
-                              {hasReviews ? 'Xem' : 'Đánh giá'}
-                            </UiButton>
+              {/* ROW: MOST DOWNLOADED */}
+              {showTopDownloadsSetting ? (
+                <Reveal>
+                  <section aria-label="Tải nhiều nhất">
+                    <h2 className="text-lg sm:text-xl font-bold tight text-[var(--ap-text)] mb-4">
+                      Tải nhiều nhất
+                    </h2>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
+                      {topDownloaded.map((app) => {
+                        const liveRel = isLiveDownloadable(app.latest_release)
+                          ? app.latest_release!
+                          : null;
+                        const downloads = app.total_downloads ?? 0;
+
+                        return (
+                          <div
+                            key={app.id}
+                            className="group py-3 flex items-center justify-between gap-4 hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors min-w-0"
+                          >
+                            <a
+                              href={`/projects/${app.slug}`}
+                              className="flex items-center gap-3.5 min-w-0 flex-1"
+                            >
+                              <AppIconSvg
+                                name={app.name}
+                                slug={app.slug}
+                                iconUrl={app.icon_url}
+                                accentGradient={app.accent_gradient}
+                                size="md"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[15px] leading-[18px] font-medium text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
+                                  {app.name}
+                                </div>
+                                <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1 [overflow-wrap:anywhere]">
+                                  {app.tagline}
+                                </div>
+                                <div className="text-xs text-[var(--ap-muted)] mt-0.5 tabular truncate">
+                                  {downloads > 0
+                                    ? `${downloads.toLocaleString('vi-VN')} lượt tải • ${platformLabel(app.platform, platforms)}`
+                                    : `Sắp ra mắt • ${platformLabel(app.platform, platforms)}`}
+                                </div>
+                              </div>
+                            </a>
+
+                            <div className="shrink-0">
+                              {liveRel ? (
+                                <UiButton
+                                  variant="soft"
+                                  size="sm"
+                                  href={`/api/download/${liveRel.id}`}
+                                  rel="nofollow"
+                                >
+                                  Tải về
+                                </UiButton>
+                              ) : (
+                                <UiButton variant="soft" size="sm" href={`/projects/${app.slug}`}>
+                                  Xem
+                                </UiButton>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              </Reveal>
+                        );
+                      })}
+                    </div>
+                  </section>
+                </Reveal>
+              ) : null}
+
+              {/* ROW: TOP RATED */}
+              {showTopRatedSetting ? (
+                <Reveal>
+                  <section aria-label="Đánh giá cao nhất">
+                    <h2 className="text-lg sm:text-xl font-bold tight text-[var(--ap-text)] mb-4">
+                      Đánh giá cao nhất
+                    </h2>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">
+                      {topRated.map((app) => {
+                        const hasReviews = (app.review_count ?? 0) > 0;
+                        const avg = app.avg_rating ?? 0;
+
+                        return (
+                          <div
+                            key={app.id}
+                            className="group py-3 flex items-center justify-between gap-4 hover:bg-[var(--ap-bg-alt)]/60 px-2 -mx-2 rounded-xl transition-colors min-w-0"
+                          >
+                            <a
+                              href={`/projects/${app.slug}`}
+                              className="flex items-center gap-3.5 min-w-0 flex-1"
+                            >
+                              <AppIconSvg
+                                name={app.name}
+                                slug={app.slug}
+                                iconUrl={app.icon_url}
+                                accentGradient={app.accent_gradient}
+                                size="md"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[15px] leading-[18px] font-medium text-[var(--ap-text)] group-hover:text-[var(--ap-blue)] transition-colors truncate">
+                                  {app.name}
+                                </div>
+                                <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1 [overflow-wrap:anywhere]">
+                                  {app.tagline}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-xs text-[var(--ap-muted)] mt-0.5 tabular truncate">
+                                  {hasReviews ? (
+                                    <>
+                                      <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--ap-text)] shrink-0">
+                                        <span>{avg.toFixed(1).replace('.', ',')}</span>
+                                        <Star className="w-3 h-3 fill-[var(--ap-blue)] text-[var(--ap-blue)]" />
+                                      </span>
+                                      <span>•</span>
+                                      <span className="shrink-0">
+                                        {(app.review_count ?? 0).toLocaleString('vi-VN')} đánh giá
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="shrink-0">Chưa có đánh giá</span>
+                                  )}
+                                  <span>•</span>
+                                  <span className="truncate">{platformLabel(app.platform, platforms)}</span>
+                                </div>
+                              </div>
+                            </a>
+
+                            <div className="shrink-0">
+                              <UiButton variant="soft" size="sm" href={`/projects/${app.slug}#reviews`}>
+                                {hasReviews ? 'Xem' : 'Đánh giá'}
+                              </UiButton>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                </Reveal>
+              ) : null}
             </div>
           ) : null}
         </section>
       ) : (
         /* DEDICATED UPDATES / RELEASES VIEW */
-        <section key="updates-view" id="releases" className="animate-banner-swap">
+        <section key="updates-view" id="releases" className="animate-banner-swap min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
-            <div>
+            <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-bold tight">Cập nhật mới nhất</h1>
               <p className="text-sm text-[var(--ap-muted)] mt-0.5">
                 Bấm vào từng bản phát hành để xem ghi chú cập nhật và tải về nhanh.

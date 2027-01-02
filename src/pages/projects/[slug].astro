@@ -2,6 +2,8 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { ProjectDetailStoreApp } from '../../components/ProjectDetailStoreApp';
 import {
+  getCategories,
+  getPlatforms,
   getProjectRatingStatsMap,
   getSiteSettings,
   type ProjectRow,
@@ -10,29 +12,32 @@ import {
 } from '../../../worker/lib/db';
 import { getAuthenticatedUserFromRequest } from '../../../worker/lib/userAuth';
 import { formatBytes, isLiveDownloadable, platformLabel } from '../../lib/format';
-import type { Project, Release } from '../../lib/types';
+import type { CategoryItem, PlatformItem, Project, Release } from '../../lib/types';
 
 const slug = (Astro.params.slug || '').trim().toLowerCase();
 const env = Astro.locals.runtime.env;
 const db = env.DB;
 
-const [settings, projectRow, allVisibleRes, ratingsMap, initialUser] = await Promise.all([
-  getSiteSettings(db),
-  db
-    .prepare(`SELECT * FROM projects WHERE slug = ? AND is_visible = 1 AND status != 'draft'`)
-    .bind(slug)
-    .first<ProjectRow>(),
-  db
-    .prepare(
-      `SELECT * FROM projects
+const [settings, platforms, categories, projectRow, allVisibleRes, ratingsMap, initialUser] =
+  await Promise.all([
+    getSiteSettings(db),
+    getPlatforms(db, { onlyVisible: true }),
+    getCategories(db, { onlyVisible: true }),
+    db
+      .prepare(`SELECT * FROM projects WHERE slug = ? AND is_visible = 1 AND status != 'draft'`)
+      .bind(slug)
+      .first<ProjectRow>(),
+    db
+      .prepare(
+        `SELECT * FROM projects
        WHERE is_visible = 1 AND status != 'draft'
        ORDER BY sort_order ASC, id ASC
-       LIMIT 8`
-    )
-    .all<ProjectRow>(),
-  getProjectRatingStatsMap(db),
-  getAuthenticatedUserFromRequest(Astro.request, env),
-]);
+       LIMIT 16`
+      )
+      .all<ProjectRow>(),
+    getProjectRatingStatsMap(db),
+    getAuthenticatedUserFromRequest(Astro.request, env),
+  ]);
 
 if (!projectRow) {
   Astro.response.status = 404;
@@ -49,6 +54,12 @@ const project = projectRow
 
 const relatedProjects = allVisibleRes.results
   .filter((row) => !projectRow || row.id !== projectRow.id)
+  .sort((a, b) => {
+    const aSame = projectRow && a.category_slug === projectRow.category_slug ? 0 : 1;
+    const bSame = projectRow && b.category_slug === projectRow.category_slug ? 0 : 1;
+    if (aSame !== bSame) return aSame - bSame;
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+  })
   .slice(0, 6)
   .map((row) => {
     const stat = ratingsMap.get(row.id);
@@ -77,10 +88,8 @@ const origin = Astro.site?.origin || Astro.url.origin;
 const shareUrl = project ? `${origin}/projects/${project.slug}` : origin;
 const altStoreSourceUrl = `${origin}/source.json`;
 
-const platformFilterParam =
-  project && (project.platform === 'web' || project.platform === 'cli' || project.platform === 'lib')
-    ? 'web-cli'
-    : project?.platform || 'ios';
+const platformFilterParam = project?.platform || 'ios';
+const platformDisplayName = project ? platformLabel(project.platform, platforms) : '';
 
 const primaryImagePath =
   project?.cover_url || project?.screenshot_urls?.[0] || project?.icon_url || '/og-default.png';
@@ -102,7 +111,7 @@ const softwareJsonLd = project
         '@type': 'SoftwareApplication',
         name: project.name,
         description: project.tagline,
-        operatingSystem: platformLabel(project.platform),
+        operatingSystem: platformDisplayName,
         applicationCategory: 'UtilitiesApplication',
         inLanguage: 'vi-VN',
         isAccessibleForFree: true,
@@ -169,7 +178,7 @@ const softwareJsonLd = project
           {
             '@type': 'ListItem',
             position: 2,
-            name: platformLabel(project.platform),
+            name: platformDisplayName,
             item: `${origin}/?platform=${platformFilterParam}`,
           },
           {
@@ -184,7 +193,7 @@ const softwareJsonLd = project
   : undefined;
 
 const seoTitle = project
-  ? `${project.name} — Tải miễn phí cho ${platformLabel(project.platform)} | ${settings.site_name}`
+  ? `${project.name} — Tải miễn phí cho ${platformDisplayName} | ${settings.site_name}`
   : `Không tìm thấy ứng dụng — ${settings.site_name}`;
 const seoDescription = project
   ? project.tagline.length > 160
@@ -204,13 +213,15 @@ Astro.response.headers.set(
   siteName={settings.site_name}
   ogType="article"
   ogImage={project ? primaryImagePath : undefined}
-  ogImageAlt={project ? `${project.name} — ${platformLabel(project.platform)}` : undefined}
+  ogImageAlt={project ? `${project.name} — ${platformDisplayName}` : undefined}
   noindex={!project}
   jsonLd={softwareJsonLd}
 >
   <ProjectDetailStoreApp
     client:load
     settings={settings}
+    platforms={platforms as unknown as PlatformItem[]}
+    categories={categories as unknown as CategoryItem[]}
     project={project}
     releases={releases}
     relatedProjects={relatedProjects}

@@ -241,7 +241,9 @@ export function AdminOverviewTab() {
                       </span>
                     </div>
                     {rev.comment ? (
-                      <p className="text-[13px] text-[var(--ap-muted)] line-clamp-2">{rev.comment}</p>
+                      <p className="text-[13px] text-[var(--ap-muted)] line-clamp-2 [overflow-wrap:anywhere]">
+                        {rev.comment}
+                      </p>
                     ) : null}
                   </div>
                   <span className="text-xs tabular text-[var(--ap-muted)] shrink-0">

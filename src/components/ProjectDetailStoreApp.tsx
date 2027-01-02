@@ -24,8 +24,17 @@ import { AppReviewsSection } from '@/components/AppReviewsSection';
 import { ShareDialog } from '@/components/ShareDialog';
 import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { Reveal } from '@/components/Motion';
-import type { Project, PublicUser, Release, ReviewDeviceType, SiteSettings } from '@/lib/types';
+import type {
+  CategoryItem,
+  PlatformItem,
+  Project,
+  PublicUser,
+  Release,
+  ReviewDeviceType,
+  SiteSettings,
+} from '@/lib/types';
 import {
+  categoryLabel,
   formatBytes,
   formatDate,
   isLiveDownloadable,
@@ -37,6 +46,8 @@ import { renderSafeMarkdown } from '@/lib/markdown';
 
 export interface ProjectDetailStoreProps {
   settings: SiteSettings;
+  platforms?: PlatformItem[];
+  categories?: CategoryItem[];
   project: Project | null;
   releases: Release[];
   relatedProjects: Project[];
@@ -171,6 +182,8 @@ function getInstallSteps(platform: string): { title: string; steps: string[] } {
 
 function ProjectDetailContent({
   settings,
+  platforms = [],
+  categories = [],
   project,
   releases,
   relatedProjects,
@@ -188,14 +201,7 @@ function ProjectDetailContent({
     setLiveRating(next);
   }, []);
 
-  const activeNav =
-    project?.platform === 'ios' ||
-    project?.platform === 'macos' ||
-    project?.platform === 'windows'
-      ? project.platform
-      : project && (project.platform === 'web' || project.platform === 'cli' || project.platform === 'lib')
-        ? 'web-cli'
-        : 'discover';
+  const activeNav = project?.platform || 'discover';
 
   const topBar = (
     <div className="hidden lg:block sticky top-0 z-20 glass-bar border-b border-[var(--ap-border)]">
@@ -220,6 +226,8 @@ function ProjectDetailContent({
         footerText={settings.footer_text}
         altStoreSourceUrl={altStoreSourceUrl}
         activeNav="discover"
+        platforms={platforms}
+        categories={categories}
         topBar={topBar}
       >
         <div className="max-w-lg mx-auto my-16 py-10 text-center border-y border-[var(--ap-border)]">
@@ -401,7 +409,7 @@ function ProjectDetailContent({
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-1 sm:mb-2">
-                <h1 className="text-2xl sm:text-4xl lg:text-[42px] leading-[1.15] font-bold tight text-white">
+                <h1 className="text-2xl sm:text-4xl lg:text-[42px] leading-[1.15] font-bold tight text-white [overflow-wrap:anywhere]">
                   {project.name}
                 </h1>
                 <span
@@ -464,7 +472,7 @@ function ProjectDetailContent({
 
               <div className="pl-2 sm:pl-4">
                 <div className="text-[13px] sm:text-sm font-bold text-white truncate">
-                  {platformLabel(project.platform)}
+                  {platformLabel(project.platform, platforms)}
                 </div>
                 <div className="text-[10px] sm:text-[11px] text-white/65 mt-0.5 truncate">
                   {latestRelease ? `v${latestRelease.version}` : 'Nền tảng'}
@@ -517,7 +525,9 @@ function ProjectDetailContent({
             </div>
           </div>
 
-          <p className="hidden sm:block text-sm leading-relaxed text-white/75 max-w-xl">{project.tagline}</p>
+          <p className="hidden sm:block text-sm leading-relaxed text-white/75 max-w-xl [overflow-wrap:anywhere]">
+            {project.tagline}
+          </p>
         </div>
       </div>
     </section>
@@ -530,6 +540,9 @@ function ProjectDetailContent({
       footerText={settings.footer_text}
       altStoreSourceUrl={altStoreSourceUrl}
       activeNav={activeNav}
+      platforms={platforms}
+      categories={categories}
+      activeCategory={project.category_slug || 'all'}
       topBar={topBar}
       fullBleedTop={fullBleedHero}
     >
@@ -551,7 +564,9 @@ function ProjectDetailContent({
                   maxHeight={260}
                 />
               ) : (
-                <p className="text-sm leading-relaxed text-[var(--ap-muted)]">{project.tagline}</p>
+                <p className="text-sm leading-relaxed text-[var(--ap-muted)] [overflow-wrap:anywhere]">
+                  {project.tagline}
+                </p>
               )}
 
               {project.tags.length > 0 ? (
@@ -559,7 +574,7 @@ function ProjectDetailContent({
                   {project.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="px-3.5 py-1 rounded-full text-[13px] font-medium border border-[var(--ap-border)] bg-[var(--ap-bg-alt)] text-[var(--ap-text)]"
+                      className="max-w-full truncate px-3.5 py-1 rounded-full text-[13px] font-medium border border-[var(--ap-border)] bg-[var(--ap-bg-alt)] text-[var(--ap-text)]"
                     >
                       {tag}
                     </span>
@@ -624,12 +639,25 @@ function ProjectDetailContent({
 
             <dl className="divide-y divide-[var(--ap-border)] border-y border-[var(--ap-border)] text-[13px]">
               <div className="py-2.5 flex items-center justify-between gap-3">
-                <dt className="text-[var(--ap-muted)]">Nhà phát triển</dt>
-                <dd className="font-semibold text-[var(--ap-text)]">{settings.site_name}</dd>
+                <dt className="text-[var(--ap-muted)] shrink-0">Nhà phát triển</dt>
+                <dd className="font-semibold text-[var(--ap-text)] text-right [overflow-wrap:anywhere]">
+                  {settings.site_name}
+                </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-3">
-                <dt className="text-[var(--ap-muted)]">Phiên bản</dt>
-                <dd className="font-semibold tabular text-[var(--ap-text)]">
+                <dt className="text-[var(--ap-muted)] shrink-0">Thể loại</dt>
+                <dd className="font-semibold text-right [overflow-wrap:anywhere]">
+                  <a
+                    href={`/?category=${encodeURIComponent(project.category_slug || 'utilities')}`}
+                    className="text-[var(--ap-blue)] hover:opacity-80 transition-opacity"
+                  >
+                    {categoryLabel(project.category_slug || 'utilities', categories)}
+                  </a>
+                </dd>
+              </div>
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="text-[var(--ap-muted)] shrink-0">Phiên bản</dt>
+                <dd className="font-semibold tabular text-[var(--ap-text)] text-right [overflow-wrap:anywhere]">
                   {latestLive
                     ? `v${latestLive.version}`
                     : latestRelease
@@ -638,26 +666,35 @@ function ProjectDetailContent({
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-3">
-                <dt className="text-[var(--ap-muted)]">Cập nhật</dt>
-                <dd className="font-semibold tabular text-[var(--ap-text)]">
+                <dt className="text-[var(--ap-muted)] shrink-0">Cập nhật</dt>
+                <dd className="font-semibold tabular text-[var(--ap-text)] text-right">
                   {formatDate(latestLive?.released_at || latestRelease?.released_at || project.updated_at)}
                 </dd>
               </div>
               {latestLive && latestLive.file_size_bytes > 0 ? (
                 <div className="py-2.5 flex items-center justify-between gap-3">
-                  <dt className="text-[var(--ap-muted)]">Dung lượng</dt>
-                  <dd className="font-semibold tabular text-[var(--ap-text)]">
+                  <dt className="text-[var(--ap-muted)] shrink-0">Dung lượng</dt>
+                  <dd className="font-semibold tabular text-[var(--ap-text)] text-right">
                     {formatBytes(latestLive.file_size_bytes)}
                   </dd>
                 </div>
               ) : null}
               <div className="py-2.5 flex items-center justify-between gap-3">
-                <dt className="text-[var(--ap-muted)]">Nền tảng</dt>
-                <dd className="font-semibold text-[var(--ap-text)]">{platformLabel(project.platform)}</dd>
+                <dt className="text-[var(--ap-muted)] shrink-0">Nền tảng</dt>
+                <dd className="font-semibold text-[var(--ap-text)] text-right">
+                  <a
+                    href={`/?platform=${encodeURIComponent(project.platform)}`}
+                    className="hover:text-[var(--ap-blue)] transition-colors"
+                  >
+                    {platformLabel(project.platform, platforms)}
+                  </a>
+                </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-3">
-                <dt className="text-[var(--ap-muted)]">Giấy phép</dt>
-                <dd className="font-semibold text-[var(--ap-text)]">{project.license || 'MIT'}</dd>
+                <dt className="text-[var(--ap-muted)] shrink-0">Giấy phép</dt>
+                <dd className="font-semibold text-[var(--ap-text)] text-right [overflow-wrap:anywhere]">
+                  {project.license || 'MIT'}
+                </dd>
               </div>
             </dl>
 
@@ -748,7 +785,7 @@ function ProjectDetailContent({
                         {relApp.name}
                       </div>
                       <div className="text-xs text-[var(--ap-muted)] truncate">
-                        {platformLabel(relApp.platform)} • {projectStatusMeta(relApp.status).label}
+                        {platformLabel(relApp.platform, platforms)} • {categoryLabel(relApp.category_slug || 'utilities', categories)}
                       </div>
                       <div className="inline-flex items-center gap-1 text-xs text-[var(--ap-muted)] tabular mt-0.5">
                         {(relApp.review_count ?? 0) > 0 ? (

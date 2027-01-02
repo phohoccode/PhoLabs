@@ -42,7 +42,7 @@ export function UiAccordion({
               <ChevronDown className="w-4 h-4 shrink-0 text-[var(--ap-muted)] transition-transform duration-200 group-aria-expanded:rotate-180" />
             </AccordionTrigger>
           </AccordionHeader>
-          <AccordionPanel className="animate-accordion-panel px-1.5 sm:px-2.5 pb-4 pt-2 bg-transparent">
+          <AccordionPanel className="animate-accordion-panel px-1.5 sm:px-2.5 pb-4 pt-2 bg-transparent min-w-0 [overflow-wrap:anywhere]">
             {item.content}
           </AccordionPanel>
         </AccordionItem>

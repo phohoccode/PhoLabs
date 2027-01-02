@@ -6,6 +6,10 @@ export interface SiteSettings {
   github_url: string;
   footer_text: string;
   r2_public_domain: string;
+  home_show_categories: string;
+  home_show_top_downloads: string;
+  home_show_top_rated: string;
+  sidebar_hide_empty_platforms: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -17,7 +21,55 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   github_url: 'https://github.com/phohoccode',
   footer_text: '© 2027 PhoLabs. Phần mềm miễn phí & mã nguồn mở theo giấy phép MIT.',
   r2_public_domain: '',
+  home_show_categories: '1',
+  home_show_top_downloads: '1',
+  home_show_top_rated: '1',
+  sidebar_hide_empty_platforms: '0',
 };
+
+export interface PlatformRow {
+  id: number;
+  slug: string;
+  name: string;
+  short_label: string;
+  icon: string;
+  sort_order: number;
+  is_visible: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CategoryRow {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  icon: string;
+  sort_order: number;
+  is_visible: number;
+  show_on_home: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export const DEFAULT_PLATFORMS: PlatformRow[] = [
+  { id: 1, slug: 'ios', name: 'iPhone / iOS', short_label: 'iOS', icon: 'smartphone', sort_order: 1, is_visible: 1, created_at: '', updated_at: '' },
+  { id: 2, slug: 'macos', name: 'macOS', short_label: 'macOS', icon: 'laptop', sort_order: 2, is_visible: 1, created_at: '', updated_at: '' },
+  { id: 3, slug: 'windows', name: 'Windows', short_label: 'Windows', icon: 'monitor', sort_order: 3, is_visible: 1, created_at: '', updated_at: '' },
+  { id: 4, slug: 'android', name: 'Android', short_label: 'Android', icon: 'smartphone', sort_order: 4, is_visible: 1, created_at: '', updated_at: '' },
+  { id: 5, slug: 'web', name: 'Web', short_label: 'Web', icon: 'globe', sort_order: 5, is_visible: 1, created_at: '', updated_at: '' },
+  { id: 6, slug: 'cli', name: 'CLI', short_label: 'CLI', icon: 'terminal', sort_order: 6, is_visible: 1, created_at: '', updated_at: '' },
+  { id: 7, slug: 'lib', name: 'Thư viện', short_label: 'Thư viện', icon: 'package', sort_order: 7, is_visible: 1, created_at: '', updated_at: '' },
+];
+
+export const DEFAULT_CATEGORIES: CategoryRow[] = [
+  { id: 1, slug: 'utilities', name: 'Tiện ích', description: 'Công cụ gọn nhẹ hỗ trợ tác vụ hằng ngày trên thiết bị.', icon: 'wrench', sort_order: 1, is_visible: 1, show_on_home: 1, created_at: '', updated_at: '' },
+  { id: 2, slug: 'photo-video', name: 'Ảnh & Video', description: 'Quản lý, dọn dẹp và xử lý hình ảnh, video nhanh chóng.', icon: 'image', sort_order: 2, is_visible: 1, show_on_home: 1, created_at: '', updated_at: '' },
+  { id: 3, slug: 'productivity', name: 'Năng suất', description: 'Tăng tốc công việc, ghi chú và quản lý clipboard thông minh.', icon: 'zap', sort_order: 3, is_visible: 1, show_on_home: 1, created_at: '', updated_at: '' },
+  { id: 4, slug: 'security', name: 'Bảo mật & Quyền riêng tư', description: 'Bảo vệ tài liệu cá nhân, che thông tin nhạy cảm ngoại tuyến.', icon: 'shield', sort_order: 4, is_visible: 1, show_on_home: 1, created_at: '', updated_at: '' },
+  { id: 5, slug: 'developer', name: 'Công cụ lập trình', description: 'Ứng dụng, CLI và thư viện mã nguồn mở cho nhà phát triển.', icon: 'code', sort_order: 5, is_visible: 1, show_on_home: 1, created_at: '', updated_at: '' },
+  { id: 6, slug: 'system', name: 'Hệ thống & Tối ưu', description: 'Tinh chỉnh giao diện, tối ưu hiệu năng và dọn dẹp hệ thống.', icon: 'cpu', sort_order: 6, is_visible: 1, show_on_home: 1, created_at: '', updated_at: '' },
+];
 
 export interface ProjectRow {
   id: number;
@@ -26,6 +78,7 @@ export interface ProjectRow {
   tagline: string;
   description_md: string;
   platform: string;
+  category_slug?: string;
   tags_json: string;
   status: string;
   layout: string;
@@ -125,6 +178,7 @@ export function serializeProject(row: ProjectRow) {
     tagline: row.tagline,
     description_md: row.description_md,
     platform: row.platform,
+    category_slug: row.category_slug || 'utilities',
     tags: parseTags(row.tags_json),
     status: row.status,
     layout: row.layout,
@@ -143,6 +197,65 @@ export function serializeProject(row: ProjectRow) {
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
+}
+
+export function serializePlatform(row: PlatformRow) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    short_label: row.short_label || row.name,
+    icon: row.icon || 'smartphone',
+    sort_order: row.sort_order,
+    is_visible: row.is_visible === 1,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+export function serializeCategory(row: CategoryRow) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    description: row.description || '',
+    icon: row.icon || 'grid',
+    sort_order: row.sort_order,
+    is_visible: row.is_visible === 1,
+    show_on_home: row.show_on_home === 1,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+export async function getPlatforms(
+  db: D1Database,
+  options?: { onlyVisible?: boolean }
+) {
+  try {
+    const sql = options?.onlyVisible
+      ? 'SELECT * FROM platforms WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC'
+      : 'SELECT * FROM platforms ORDER BY sort_order ASC, id ASC';
+    const res = await db.prepare(sql).all<PlatformRow>();
+    return res.results.map(serializePlatform);
+  } catch {
+    return DEFAULT_PLATFORMS.map(serializePlatform);
+  }
+}
+
+export async function getCategories(
+  db: D1Database,
+  options?: { onlyVisible?: boolean }
+) {
+  try {
+    const sql = options?.onlyVisible
+      ? 'SELECT * FROM categories WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC'
+      : 'SELECT * FROM categories ORDER BY sort_order ASC, id ASC';
+    const res = await db.prepare(sql).all<CategoryRow>();
+    return res.results.map(serializeCategory);
+  } catch {
+    return DEFAULT_CATEGORIES.map(serializeCategory);
+  }
 }
 
 export async function getSiteSettings(db: D1Database): Promise<SiteSettings> {

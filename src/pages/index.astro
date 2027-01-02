@@ -2,6 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { PlayStoreApp } from '../components/PlayStoreApp';
 import {
+  getCategories,
+  getPlatforms,
   getProjectRatingStatsMap,
   getSiteSettings,
   type ProjectRow,
@@ -10,23 +12,26 @@ import {
   serializeProject,
 } from '../../worker/lib/db';
 import { getAuthenticatedUserFromRequest } from '../../worker/lib/userAuth';
-import type { Project, ReleaseWithProject } from '../lib/types';
+import type { CategoryItem, PlatformItem, Project, ReleaseWithProject } from '../lib/types';
 
 const env = Astro.locals.runtime.env;
 const db = env.DB;
 
-const [settings, projectsRes, releasesRes, metricsRes, ratingsMap, initialUser] = await Promise.all([
-  getSiteSettings(db),
-  db
-    .prepare(
-      `SELECT * FROM projects
+const [settings, platforms, categories, projectsRes, releasesRes, metricsRes, ratingsMap, initialUser] =
+  await Promise.all([
+    getSiteSettings(db),
+    getPlatforms(db, { onlyVisible: true }),
+    getCategories(db, { onlyVisible: true }),
+    db
+      .prepare(
+        `SELECT * FROM projects
        WHERE is_visible = 1 AND status != 'draft'
        ORDER BY sort_order ASC, id ASC`
-    )
-    .all<ProjectRow>(),
-  db
-    .prepare(
-      `SELECT r.*, p.name AS project_name, p.slug AS project_slug, p.platform AS project_platform
+      )
+      .all<ProjectRow>(),
+    db
+      .prepare(
+        `SELECT r.*, p.name AS project_name, p.slug AS project_slug, p.platform AS project_platform
        FROM releases r
        INNER JOIN projects p ON p.id = r.project_id
        WHERE p.is_visible = 1 AND p.status != 'draft' AND r.status IN ('live', 'plan')
@@ -35,18 +40,18 @@ const [settings, projectsRes, releasesRes, metricsRes, ratingsMap, initialUser] 
          r.is_latest DESC,
          r.released_at DESC,
          r.id DESC`
-    )
-    .all<ReleaseWithProjectRow>(),
-  db
-    .prepare(
-      `SELECT
+      )
+      .all<ReleaseWithProjectRow>(),
+    db
+      .prepare(
+        `SELECT
          (SELECT COUNT(*) FROM projects WHERE is_visible = 1 AND status != 'draft') AS total_projects,
          (SELECT COALESCE(SUM(download_count), 0) FROM releases) AS total_downloads`
-    )
-    .first<{ total_projects: number; total_downloads: number }>(),
-  getProjectRatingStatsMap(db),
-  getAuthenticatedUserFromRequest(Astro.request, env),
-]);
+      )
+      .first<{ total_projects: number; total_downloads: number }>(),
+    getProjectRatingStatsMap(db),
+    getAuthenticatedUserFromRequest(Astro.request, env),
+  ]);
 
 const latestByProject = new Map<number, ReleaseRow>();
 const downloadsByProject = new Map<number, number>();
@@ -135,6 +140,8 @@ Astro.response.headers.set(
   <PlayStoreApp
     client:load
     settings={settings}
+    platforms={platforms as unknown as PlatformItem[]}
+    categories={categories as unknown as CategoryItem[]}
     projects={projects}
     releases={releases}
     totalProjects={totalProjects}

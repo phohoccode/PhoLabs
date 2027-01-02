@@ -12,19 +12,26 @@ import {
 import { AppIconSvg } from '@/components/AppIconSvg';
 import { AppPreview16x9 } from '@/components/AppPreview16x9';
 import { UiButton } from '@/components/ui/UiButton';
-import type { Project } from '@/lib/types';
-import { platformLabel, projectStatusMeta } from '@/lib/format';
+import type { CategoryItem, PlatformItem, Project } from '@/lib/types';
+import { categoryLabel, platformLabel, projectStatusMeta } from '@/lib/format';
 import { renderSafeMarkdown } from '@/lib/markdown';
 
 interface ProjectLivePreviewProps {
   project: Project;
   siteName: string;
+  platforms?: PlatformItem[];
+  categories?: CategoryItem[];
 }
 
 type PreviewMode = 'detail' | 'card';
 type ViewportMode = 'desktop' | 'mobile';
 
-export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProps) {
+export function ProjectLivePreview({
+  project,
+  siteName,
+  platforms,
+  categories,
+}: ProjectLivePreviewProps) {
   const [mode, setMode] = useState<PreviewMode>('detail');
   const [viewport, setViewport] = useState<ViewportMode>('desktop');
 
@@ -153,7 +160,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                   <div>
                     <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
                       <h2
-                        className={`font-bold tight leading-tight text-white ${
+                        className={`font-bold tight leading-tight text-white [overflow-wrap:anywhere] ${
                           isMobileSim ? 'text-2xl' : 'text-2xl sm:text-3xl'
                         }`}
                       >
@@ -189,7 +196,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                         <div className="text-[11px] text-white/65">Đánh giá</div>
                       </div>
                       <div className="px-3.5">
-                        <div className="font-bold text-white">{platformLabel(project.platform)}</div>
+                        <div className="font-bold text-white">{platformLabel(project.platform, platforms)}</div>
                         <div className="text-[11px] text-white/65">Nền tảng</div>
                       </div>
                       <div className="pl-3.5">
@@ -222,7 +229,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                     </span>
                   </div>
 
-                  <p className="text-xs sm:text-sm leading-relaxed text-white/75 max-w-xl">
+                  <p className="text-xs sm:text-sm leading-relaxed text-white/75 max-w-xl [overflow-wrap:anywhere]">
                     {project.tagline || 'Mô tả ngắn về ứng dụng sẽ hiển thị tại đây…'}
                   </p>
                 </div>
@@ -269,7 +276,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                         dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(project.description_md) }}
                       />
                     ) : (
-                      <p className="text-sm text-[var(--ap-muted)]">
+                      <p className="text-sm text-[var(--ap-muted)] [overflow-wrap:anywhere]">
                         {project.tagline || 'Nhập nội dung mô tả bên trái để xem trước trực tiếp tại đây.'}
                       </p>
                     )}
@@ -279,7 +286,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                         {project.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="px-3 py-0.5 rounded-full text-xs font-medium border border-[var(--ap-border)] bg-[var(--ap-bg-alt)] text-[var(--ap-text)]"
+                            className="max-w-full truncate px-3 py-0.5 rounded-full text-xs font-medium border border-[var(--ap-border)] bg-[var(--ap-bg-alt)] text-[var(--ap-text)]"
                           >
                             {tag}
                           </span>
@@ -299,8 +306,16 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                         <dd className="font-semibold text-[var(--ap-text)]">{siteName}</dd>
                       </div>
                       <div className="py-2 flex items-center justify-between gap-2">
+                        <dt className="text-[var(--ap-muted)]">Thể loại</dt>
+                        <dd className="font-semibold text-[var(--ap-blue)]">
+                          {categoryLabel(project.category_slug || 'utilities', categories)}
+                        </dd>
+                      </div>
+                      <div className="py-2 flex items-center justify-between gap-2">
                         <dt className="text-[var(--ap-muted)]">Nền tảng</dt>
-                        <dd className="font-semibold text-[var(--ap-text)]">{platformLabel(project.platform)}</dd>
+                        <dd className="font-semibold text-[var(--ap-text)]">
+                          {platformLabel(project.platform, platforms)}
+                        </dd>
                       </div>
                       <div className="py-2 flex items-center justify-between gap-2">
                         <dt className="text-[var(--ap-muted)]">Giấy phép</dt>
@@ -343,9 +358,13 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                               {project.name || 'Tên ứng dụng'}
                             </div>
                             <div className="flex items-center gap-1.5 text-xs text-[var(--ap-muted)] mt-0.5 tabular whitespace-nowrap overflow-hidden">
-                              <span>{platformLabel(project.platform)}</span>
+                              <span>{platformLabel(project.platform, platforms)}</span>
                               <span>•</span>
-                              <span style={{ color: st.color }} className="font-semibold truncate">
+                              <span className="truncate">
+                                {categoryLabel(project.category_slug || 'utilities', categories)}
+                              </span>
+                              <span>•</span>
+                              <span style={{ color: st.color }} className="font-semibold shrink-0">
                                 {st.label}
                               </span>
                             </div>
@@ -355,7 +374,7 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                           {isLive ? 'Tải về' : 'Chi tiết'}
                         </UiButton>
                       </div>
-                      <p className="text-sm leading-relaxed text-[var(--ap-muted)] line-clamp-2">
+                      <p className="text-sm leading-relaxed text-[var(--ap-muted)] line-clamp-2 [overflow-wrap:anywhere]">
                         {project.tagline || 'Mô tả ngắn về ứng dụng sẽ hiển thị tại đây…'}
                       </p>
                     </div>
@@ -380,11 +399,11 @@ export function ProjectLivePreview({ project, siteName }: ProjectLivePreviewProp
                       <div className="text-[15px] font-bold tight text-[var(--ap-text)] truncate">
                         {project.name || 'Tên ứng dụng'}
                       </div>
-                      <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1">
+                      <div className="text-xs text-[var(--ap-muted)] mt-0.5 line-clamp-1 [overflow-wrap:anywhere]">
                         {project.tagline || 'Mô tả ngắn về ứng dụng…'}
                       </div>
                       <div className="text-xs text-[var(--ap-muted)] mt-0.5 tabular">
-                        {st.label} • {platformLabel(project.platform)}
+                        {st.label} • {platformLabel(project.platform, platforms)}
                       </div>
                     </div>
                   </div>

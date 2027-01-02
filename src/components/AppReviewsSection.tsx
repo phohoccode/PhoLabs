@@ -439,7 +439,7 @@ export function AppReviewsSection({
                 </div>
 
                 {rev.comment ? (
-                  <p className="text-sm leading-relaxed text-[var(--ap-text)] whitespace-pre-line">
+                  <p className="text-sm leading-relaxed text-[var(--ap-text)] whitespace-pre-line [overflow-wrap:anywhere]">
                     {rev.comment}
                   </p>
                 ) : null}

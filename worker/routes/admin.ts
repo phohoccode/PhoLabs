@@ -1,19 +1,27 @@
 import { Hono } from 'hono';
 import { requireAdmin } from '../lib/auth';
 import {
+  type CategoryRow,
+  getCategories,
+  getPlatforms,
   getProjectRatingStatsMap,
   getSiteSettings,
   parseScreenshots,
+  type PlatformRow,
   type ProjectRow,
   type ReleaseRow,
   type ReleaseWithProjectRow,
+  serializeCategory,
+  serializePlatform,
   serializeProject,
 } from '../lib/db';
 import {
   ALLOWED_MEDIA_MIMES,
   buildSafeMediaKey,
   buildSafeReleaseKey,
+  createCategorySchema,
   createPlanReleaseSchema,
+  createPlatformSchema,
   createProjectSchema,
   deleteR2ObjectsSchema,
   extFromMime,
@@ -28,7 +36,9 @@ import {
   reorderProjectsSchema,
   sanitizeFileName,
   settingsSchema,
+  updateCategorySchema,
   updateFeedbackSchema,
+  updatePlatformSchema,
   updateProjectSchema,
   updateReleaseSchema,
 } from '../lib/validation';
@@ -679,10 +689,10 @@ adminRoutes.post('/projects', async (c) => {
   try {
     const inserted = await c.env.DB.prepare(
       `INSERT INTO projects (
-        slug, name, tagline, description_md, platform, tags_json, status, layout,
+        slug, name, tagline, description_md, platform, category_slug, tags_json, status, layout,
         featured_in_hero, repo_url, license, icon_key, cover_key, screenshots_json, accent_gradient,
         sort_order, is_visible, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
       RETURNING *`
     )
       .bind(
@@ -691,6 +701,7 @@ adminRoutes.post('/projects', async (c) => {
         d.tagline,
         d.description_md,
         d.platform,
+        d.category_slug,
         JSON.stringify(d.tags),
         d.status,
         d.layout,
@@ -759,6 +770,7 @@ adminRoutes.patch('/projects/:id', async (c) => {
         tagline = ?,
         description_md = ?,
         platform = ?,
+        category_slug = ?,
         tags_json = ?,
         status = ?,
         layout = ?,
@@ -781,6 +793,7 @@ adminRoutes.patch('/projects/:id', async (c) => {
         d.tagline ?? existing.tagline,
         d.description_md ?? existing.description_md,
         d.platform ?? existing.platform,
+        d.category_slug ?? existing.category_slug ?? 'utilities',
         d.tags !== undefined ? JSON.stringify(d.tags) : existing.tags_json,
         d.status ?? existing.status,
         d.layout ?? existing.layout,
@@ -1371,34 +1384,389 @@ adminRoutes.delete('/releases/:id', async (c) => {
 });
 
 // =========================================================================
+// DYNAMIC PLATFORMS & CATEGORIES (TAXONOMY)
+// =========================================================================
+adminRoutes.get('/taxonomy', async (c) => {
+  const [platforms, categories, platformCountsRes, categoryCountsRes] = await Promise.all([
+    getPlatforms(c.env.DB),
+    getCategories(c.env.DB),
+    c.env.DB.prepare('SELECT platform AS slug, COUNT(*) AS cnt FROM projects GROUP BY platform').all<{
+      slug: string;
+      cnt: number;
+    }>(),
+    c.env.DB.prepare('SELECT category_slug AS slug, COUNT(*) AS cnt FROM projects GROUP BY category_slug')
+      .all<{ slug: string; cnt: number }>()
+      .catch(() => ({ results: [] as { slug: string; cnt: number }[] })),
+  ]);
+
+  const pCount = new Map(platformCountsRes.results.map((r) => [r.slug, r.cnt]));
+  const cCount = new Map(categoryCountsRes.results.map((r) => [r.slug, r.cnt]));
+
+  return c.json({
+    platforms: platforms.map((p) => ({ ...p, project_count: pCount.get(p.slug) ?? 0 })),
+    categories: categories.map((cat) => ({ ...cat, project_count: cCount.get(cat.slug) ?? 0 })),
+  });
+});
+
+adminRoutes.post('/platforms', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
+  }
+  const parsed = createPlatformSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? 'Thông tin nền tảng không hợp lệ.' }, 400);
+  }
+  const d = parsed.data;
+
+  let sortOrder = d.sort_order;
+  if (sortOrder === undefined) {
+    const maxRow = await c.env.DB.prepare('SELECT COALESCE(MAX(sort_order), 0) AS m FROM platforms').first<{ m: number }>();
+    sortOrder = (maxRow?.m ?? 0) + 1;
+  }
+
+  try {
+    const row = await c.env.DB.prepare(
+      `INSERT INTO platforms (slug, name, short_label, icon, sort_order, is_visible, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+       RETURNING *`
+    )
+      .bind(d.slug, d.name, d.short_label || d.name, d.icon, sortOrder, d.is_visible ? 1 : 0)
+      .first<PlatformRow>();
+    if (!row) return c.json({ error: 'Không thể tạo nền tảng.' }, 500);
+    return c.json({ platform: serializePlatform(row) }, 201);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('UNIQUE')) {
+      return c.json({ error: `Slug nền tảng "${d.slug}" đã tồn tại.` }, 409);
+    }
+    throw err;
+  }
+});
+
+adminRoutes.patch('/platforms/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Mã nền tảng không hợp lệ.' }, 400);
+
+  const existing = await c.env.DB.prepare('SELECT * FROM platforms WHERE id = ?').bind(id).first<PlatformRow>();
+  if (!existing) return c.json({ error: 'Không tìm thấy nền tảng.' }, 404);
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
+  }
+  const parsed = updatePlatformSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? 'Dữ liệu cập nhật không hợp lệ.' }, 400);
+  }
+  const d = parsed.data;
+  const nextSlug = d.slug ?? existing.slug;
+
+  try {
+    const updated = await c.env.DB.prepare(
+      `UPDATE platforms SET
+        slug = ?,
+        name = ?,
+        short_label = ?,
+        icon = ?,
+        sort_order = ?,
+        is_visible = ?,
+        updated_at = datetime('now')
+       WHERE id = ?
+       RETURNING *`
+    )
+      .bind(
+        nextSlug,
+        d.name ?? existing.name,
+        d.short_label !== undefined ? d.short_label || (d.name ?? existing.name) : existing.short_label,
+        d.icon ?? existing.icon,
+        d.sort_order ?? existing.sort_order,
+        d.is_visible !== undefined ? (d.is_visible ? 1 : 0) : existing.is_visible,
+        id
+      )
+      .first<PlatformRow>();
+
+    if (!updated) return c.json({ error: 'Không thể cập nhật nền tảng.' }, 500);
+    if (nextSlug !== existing.slug) {
+      await c.env.DB.prepare('UPDATE projects SET platform = ? WHERE platform = ?')
+        .bind(nextSlug, existing.slug)
+        .run();
+    }
+    return c.json({ platform: serializePlatform(updated) });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('UNIQUE')) {
+      return c.json({ error: `Slug nền tảng "${nextSlug}" đã tồn tại.` }, 409);
+    }
+    throw err;
+  }
+});
+
+adminRoutes.post('/platforms/reorder', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Dữ liệu không hợp lệ.' }, 400);
+  }
+  const parsed = reorderProjectsSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: 'Danh sách sắp xếp không hợp lệ.' }, 400);
+
+  const stmts = parsed.data.orderedIds.map((itemId, idx) =>
+    c.env.DB.prepare('UPDATE platforms SET sort_order = ?, updated_at = datetime("now") WHERE id = ?').bind(
+      idx + 1,
+      itemId
+    )
+  );
+  await c.env.DB.batch(stmts);
+  return c.json({ ok: true });
+});
+
+adminRoutes.delete('/platforms/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Mã nền tảng không hợp lệ.' }, 400);
+
+  const existing = await c.env.DB.prepare('SELECT * FROM platforms WHERE id = ?').bind(id).first<PlatformRow>();
+  if (!existing) return c.json({ error: 'Không tìm thấy nền tảng.' }, 404);
+
+  const inUse = await c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM projects WHERE platform = ?')
+    .bind(existing.slug)
+    .first<{ cnt: number }>();
+  if ((inUse?.cnt ?? 0) > 0) {
+    return c.json(
+      { error: `Đang có ${inUse?.cnt} ứng dụng thuộc nền tảng "${existing.name}". Hãy đổi nền tảng các ứng dụng đó trước khi xóa.` },
+      409
+    );
+  }
+
+  await c.env.DB.prepare('DELETE FROM platforms WHERE id = ?').bind(id).run();
+  return c.json({ ok: true });
+});
+
+adminRoutes.post('/categories', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
+  }
+  const parsed = createCategorySchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? 'Thông tin thể loại không hợp lệ.' }, 400);
+  }
+  const d = parsed.data;
+
+  let sortOrder = d.sort_order;
+  if (sortOrder === undefined) {
+    const maxRow = await c.env.DB.prepare('SELECT COALESCE(MAX(sort_order), 0) AS m FROM categories').first<{ m: number }>();
+    sortOrder = (maxRow?.m ?? 0) + 1;
+  }
+
+  try {
+    const row = await c.env.DB.prepare(
+      `INSERT INTO categories (slug, name, description, icon, sort_order, is_visible, show_on_home, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+       RETURNING *`
+    )
+      .bind(
+        d.slug,
+        d.name,
+        d.description,
+        d.icon,
+        sortOrder,
+        d.is_visible ? 1 : 0,
+        d.show_on_home ? 1 : 0
+      )
+      .first<CategoryRow>();
+    if (!row) return c.json({ error: 'Không thể tạo thể loại.' }, 500);
+    return c.json({ category: serializeCategory(row) }, 201);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('UNIQUE')) {
+      return c.json({ error: `Slug thể loại "${d.slug}" đã tồn tại.` }, 409);
+    }
+    throw err;
+  }
+});
+
+adminRoutes.patch('/categories/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Mã thể loại không hợp lệ.' }, 400);
+
+  const existing = await c.env.DB.prepare('SELECT * FROM categories WHERE id = ?').bind(id).first<CategoryRow>();
+  if (!existing) return c.json({ error: 'Không tìm thấy thể loại.' }, 404);
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, 400);
+  }
+  const parsed = updateCategorySchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? 'Dữ liệu cập nhật không hợp lệ.' }, 400);
+  }
+  const d = parsed.data;
+  const nextSlug = d.slug ?? existing.slug;
+
+  try {
+    const updated = await c.env.DB.prepare(
+      `UPDATE categories SET
+        slug = ?,
+        name = ?,
+        description = ?,
+        icon = ?,
+        sort_order = ?,
+        is_visible = ?,
+        show_on_home = ?,
+        updated_at = datetime('now')
+       WHERE id = ?
+       RETURNING *`
+    )
+      .bind(
+        nextSlug,
+        d.name ?? existing.name,
+        d.description !== undefined ? d.description : existing.description,
+        d.icon ?? existing.icon,
+        d.sort_order ?? existing.sort_order,
+        d.is_visible !== undefined ? (d.is_visible ? 1 : 0) : existing.is_visible,
+        d.show_on_home !== undefined ? (d.show_on_home ? 1 : 0) : existing.show_on_home,
+        id
+      )
+      .first<CategoryRow>();
+
+    if (!updated) return c.json({ error: 'Không thể cập nhật thể loại.' }, 500);
+    if (nextSlug !== existing.slug) {
+      await c.env.DB.prepare('UPDATE projects SET category_slug = ? WHERE category_slug = ?')
+        .bind(nextSlug, existing.slug)
+        .run();
+    }
+    return c.json({ category: serializeCategory(updated) });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('UNIQUE')) {
+      return c.json({ error: `Slug thể loại "${nextSlug}" đã tồn tại.` }, 409);
+    }
+    throw err;
+  }
+});
+
+adminRoutes.post('/categories/reorder', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Dữ liệu không hợp lệ.' }, 400);
+  }
+  const parsed = reorderProjectsSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: 'Danh sách sắp xếp không hợp lệ.' }, 400);
+
+  const stmts = parsed.data.orderedIds.map((itemId, idx) =>
+    c.env.DB.prepare('UPDATE categories SET sort_order = ?, updated_at = datetime("now") WHERE id = ?').bind(
+      idx + 1,
+      itemId
+    )
+  );
+  await c.env.DB.batch(stmts);
+  return c.json({ ok: true });
+});
+
+adminRoutes.delete('/categories/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Mã thể loại không hợp lệ.' }, 400);
+
+  const existing = await c.env.DB.prepare('SELECT * FROM categories WHERE id = ?').bind(id).first<CategoryRow>();
+  if (!existing) return c.json({ error: 'Không tìm thấy thể loại.' }, 404);
+
+  const inUse = await c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM projects WHERE category_slug = ?')
+    .bind(existing.slug)
+    .first<{ cnt: number }>();
+  if ((inUse?.cnt ?? 0) > 0) {
+    return c.json(
+      { error: `Đang có ${inUse?.cnt} ứng dụng thuộc thể loại "${existing.name}". Hãy đổi thể loại các ứng dụng đó trước khi xóa.` },
+      409
+    );
+  }
+
+  await c.env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
+  return c.json({ ok: true });
+});
+
+// =========================================================================
 // R2 EXPLORER MINI & ORPHAN CLEANUP
 // =========================================================================
+const IMAGE_KEY_RE = /\.(png|jpe?g|webp|avif|gif|svg)$/i;
+
 adminRoutes.get('/r2/orphans', async (c) => {
   const [objects, projectKeysRes, releaseKeysRes] = await Promise.all([
     listAllR2Objects(c.env.RELEASES_BUCKET),
-    c.env.DB.prepare('SELECT icon_key, cover_key, screenshots_json FROM projects').all<{
+    c.env.DB.prepare('SELECT id, name, slug, icon_key, cover_key, screenshots_json FROM projects').all<{
+      id: number;
+      name: string;
+      slug: string;
       icon_key: string;
       cover_key: string;
       screenshots_json?: string;
     }>(),
-    c.env.DB.prepare('SELECT r2_key FROM releases WHERE r2_key != ""').all<{ r2_key: string }>(),
+    c.env.DB.prepare(
+      `SELECT r.r2_key, r.version, p.name AS project_name, p.slug AS project_slug
+       FROM releases r
+       INNER JOIN projects p ON p.id = r.project_id
+       WHERE r.r2_key != ""`
+    ).all<{ r2_key: string; version: string; project_name: string; project_slug: string }>(),
   ]);
 
-  const referenced = new Set<string>();
+  type UsageEntry = {
+    projectName: string;
+    projectSlug: string;
+    role: 'icon' | 'cover' | 'screenshot' | 'release';
+    detail?: string;
+  };
+
+  const usageMap = new Map<string, UsageEntry[]>();
+  const addUsage = (key: string, entry: UsageEntry) => {
+    if (!key) return;
+    const list = usageMap.get(key) ?? [];
+    list.push(entry);
+    usageMap.set(key, list);
+  };
+
   for (const p of projectKeysRes.results) {
-    if (p.icon_key) referenced.add(p.icon_key);
-    if (p.cover_key) referenced.add(p.cover_key);
-    for (const sk of parseScreenshots(p.screenshots_json)) {
-      referenced.add(sk);
+    if (p.icon_key) {
+      addUsage(p.icon_key, { projectName: p.name, projectSlug: p.slug, role: 'icon', detail: 'Biểu tượng' });
     }
+    if (p.cover_key) {
+      addUsage(p.cover_key, { projectName: p.name, projectSlug: p.slug, role: 'cover', detail: 'Ảnh bìa' });
+    }
+    const shots = parseScreenshots(p.screenshots_json);
+    shots.forEach((sk, idx) => {
+      addUsage(sk, {
+        projectName: p.name,
+        projectSlug: p.slug,
+        role: 'screenshot',
+        detail: `Ảnh giao diện #${idx + 1}`,
+      });
+    });
   }
   for (const r of releaseKeysRes.results) {
-    if (r.r2_key) referenced.add(r.r2_key);
+    if (r.r2_key) {
+      addUsage(r.r2_key, {
+        projectName: r.project_name,
+        projectSlug: r.project_slug,
+        role: 'release',
+        detail: `Bản v${r.version}`,
+      });
+    }
   }
 
   const foldersMap = new Map<string, { prefix: string; count: number; totalBytes: number; orphanCount: number }>();
   const items = objects.map((obj) => {
-    const isOrphan = !referenced.has(obj.key);
+    const usedBy = usageMap.get(obj.key) ?? [];
+    const isOrphan = usedBy.length === 0;
     const slash = obj.key.indexOf('/');
     const prefix = slash > 0 ? obj.key.slice(0, slash + 1) : '(root)';
     const folder = foldersMap.get(prefix) ?? { prefix, count: 0, totalBytes: 0, orphanCount: 0 };
@@ -1407,6 +1775,8 @@ adminRoutes.get('/r2/orphans', async (c) => {
     if (isOrphan) folder.orphanCount += 1;
     foldersMap.set(prefix, folder);
 
+    const isImage = obj.key.startsWith('media/') && IMAGE_KEY_RE.test(obj.key);
+
     return {
       key: obj.key,
       size: obj.size,
@@ -1414,6 +1784,9 @@ adminRoutes.get('/r2/orphans', async (c) => {
       etag: obj.etag,
       isOrphan,
       prefix,
+      isImage,
+      previewUrl: isImage ? `/api/media/${obj.key}` : null,
+      usedBy,
     };
   });
 

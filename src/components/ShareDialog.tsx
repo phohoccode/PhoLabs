@@ -179,7 +179,9 @@ export function ShareDialog({
           />
           <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-[var(--ap-text)] truncate">{project.name}</div>
-            <div className="text-xs text-[var(--ap-muted)] line-clamp-1">{project.tagline}</div>
+            <div className="text-xs text-[var(--ap-muted)] line-clamp-1 [overflow-wrap:anywhere]">
+              {project.tagline}
+            </div>
           </div>
         </div>
 

@@ -13,6 +13,9 @@ const AdminOverviewTab = lazy(() =>
 const AdminProjectsTab = lazy(() =>
   import('./admin/AdminProjectsTab').then((m) => ({ default: m.AdminProjectsTab }))
 );
+const AdminTaxonomyTab = lazy(() =>
+  import('./admin/AdminTaxonomyTab').then((m) => ({ default: m.AdminTaxonomyTab }))
+);
 const AdminReleasesTab = lazy(() =>
   import('./admin/AdminReleasesTab').then((m) => ({ default: m.AdminReleasesTab }))
 );
@@ -95,6 +98,7 @@ export function AdminApp() {
                 <Route path="/admin" element={<AdminLayout />}>
                   <Route index element={<AdminOverviewTab />} />
                   <Route path="projects" element={<AdminProjectsTab />} />
+                  <Route path="taxonomy" element={<AdminTaxonomyTab />} />
                   <Route path="releases" element={<AdminReleasesTab />} />
                   <Route path="users" element={<AdminUsersTab />} />
                   <Route path="reviews" element={<AdminReviewsTab />} />

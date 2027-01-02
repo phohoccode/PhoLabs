@@ -4,9 +4,11 @@ import type {
   AdminOverview,
   AdminReviewsPayload,
   AdminUserItem,
+  CategoryItem,
   FeedbackCategory,
   FeedbackStatus,
   GithubLatestRelease,
+  PlatformItem,
   Project,
   PublicUser,
   R2ExplorerPayload,
@@ -16,6 +18,7 @@ import type {
   ReviewsPayload,
   SitePayload,
   SiteSettings,
+  TaxonomyPayload,
 } from './types';
 
 export class ApiError extends Error {
@@ -50,9 +53,13 @@ export const api = {
   // Public
   getSite: () => request<SitePayload>('/api/site'),
   getProjectDetail: (slug: string) =>
-    request<{ settings: SiteSettings; project: Project; releases: Release[] }>(
-      `/api/projects/${encodeURIComponent(slug)}`
-    ),
+    request<{
+      settings: SiteSettings;
+      platforms?: PlatformItem[];
+      categories?: CategoryItem[];
+      project: Project;
+      releases: Release[];
+    }>(`/api/projects/${encodeURIComponent(slug)}`),
   getReleases: (params?: { platform?: string; status?: string }) => {
     const qs = new URLSearchParams();
     if (params?.platform && params.platform !== 'all') qs.set('platform', params.platform);
@@ -330,6 +337,49 @@ export const api = {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ keys }),
+    }),
+
+  // Admin taxonomy (platforms & categories)
+  getAdminTaxonomy: () => request<TaxonomyPayload>('/api/admin/taxonomy'),
+  createPlatform: (payload: Record<string, unknown>) =>
+    request<{ platform: PlatformItem }>('/api/admin/platforms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updatePlatform: (id: number, payload: Record<string, unknown>) =>
+    request<{ platform: PlatformItem }>(`/api/admin/platforms/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deletePlatform: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/platforms/${id}`, { method: 'DELETE' }),
+  reorderPlatforms: (orderedIds: number[]) =>
+    request<{ ok: boolean }>('/api/admin/platforms/reorder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderedIds }),
+    }),
+  createCategory: (payload: Record<string, unknown>) =>
+    request<{ category: CategoryItem }>('/api/admin/categories', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateCategory: (id: number, payload: Record<string, unknown>) =>
+    request<{ category: CategoryItem }>(`/api/admin/categories/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteCategory: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/categories/${id}`, { method: 'DELETE' }),
+  reorderCategories: (orderedIds: number[]) =>
+    request<{ ok: boolean }>('/api/admin/categories/reorder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderedIds }),
     }),
 
   // Admin settings

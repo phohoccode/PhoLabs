@@ -32,20 +32,36 @@ import { AppIconSvg } from '@/components/AppIconSvg';
 import { GradientPicker } from '@/components/admin/GradientPicker';
 import { ProjectLivePreview } from '@/components/admin/ProjectLivePreview';
 import { api, ApiError } from '@/lib/api';
-import type { Platform, Project, ProjectLayout, ProjectStatus } from '@/lib/types';
-import { platformLabel, projectStatusMeta, slugify, formatBytes } from '@/lib/format';
+import type {
+  CategoryItem,
+  Platform,
+  PlatformItem,
+  Project,
+  ProjectLayout,
+  ProjectStatus,
+} from '@/lib/types';
+import { categoryLabel, platformLabel, projectStatusMeta, slugify, formatBytes } from '@/lib/format';
 import { optimizeImageForUpload } from '@/lib/imageOptimize';
 import { useToast } from '@/context/ToastContext';
 import type { AdminOutletContext } from './AdminLayout';
 
-const PLATFORM_OPTIONS: { value: Platform; label: string }[] = [
-  { value: 'ios', label: 'iOS' },
+const FALLBACK_PLATFORM_OPTIONS: { value: Platform; label: string }[] = [
+  { value: 'ios', label: 'iPhone / iOS' },
   { value: 'macos', label: 'macOS' },
   { value: 'windows', label: 'Windows' },
   { value: 'android', label: 'Android' },
-  { value: 'web', label: 'Web' },
-  { value: 'cli', label: 'CLI' },
+  { value: 'web', label: 'Web App' },
+  { value: 'cli', label: 'CLI / Terminal' },
   { value: 'lib', label: 'Thư viện' },
+];
+
+const FALLBACK_CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'utilities', label: 'Tiện ích' },
+  { value: 'photo-video', label: 'Ảnh & Video' },
+  { value: 'productivity', label: 'Năng suất' },
+  { value: 'security', label: 'Bảo mật' },
+  { value: 'developer', label: 'Lập trình' },
+  { value: 'system', label: 'Hệ thống' },
 ];
 
 const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
@@ -62,6 +78,7 @@ interface ProjectFormState {
   tagline: string;
   description_md: string;
   platform: Platform;
+  category_slug: string;
   tagsText: string;
   status: ProjectStatus;
   layout: ProjectLayout;
@@ -84,6 +101,7 @@ const EMPTY_FORM: ProjectFormState = {
   tagline: '',
   description_md: '',
   platform: 'ios',
+  category_slug: 'utilities',
   tagsText: '',
   status: 'live',
   layout: 'half',
@@ -105,6 +123,8 @@ export function AdminProjectsTab() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [projects, setProjects] = useState<Project[]>([]);
+  const [platforms, setPlatforms] = useState<PlatformItem[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -122,6 +142,28 @@ export function AdminProjectsTab() {
 
   const [dragId, setDragId] = useState<number | null>(null);
 
+  const platformOptions = useMemo(() => {
+    const base =
+      platforms.length > 0
+        ? platforms.map((p) => ({ value: p.slug, label: p.name }))
+        : FALLBACK_PLATFORM_OPTIONS;
+    if (form.platform && !base.some((o) => o.value === form.platform)) {
+      return [...base, { value: form.platform, label: platformLabel(form.platform, platforms) }];
+    }
+    return base;
+  }, [platforms, form.platform]);
+
+  const categoryOptions = useMemo(() => {
+    const base =
+      categories.length > 0
+        ? categories.map((c) => ({ value: c.slug, label: c.name }))
+        : FALLBACK_CATEGORY_OPTIONS;
+    if (form.category_slug && !base.some((o) => o.value === form.category_slug)) {
+      return [...base, { value: form.category_slug, label: categoryLabel(form.category_slug, categories) }];
+    }
+    return base;
+  }, [categories, form.category_slug]);
+
   const previewProject = useMemo<Project>(() => {
     const tags = form.tagsText
       .split(',')
@@ -134,6 +176,7 @@ export function AdminProjectsTab() {
       tagline: form.tagline.trim(),
       description_md: form.description_md,
       platform: form.platform,
+      category_slug: form.category_slug || 'utilities',
       tags,
       status: form.status,
       layout: form.layout,
@@ -156,8 +199,13 @@ export function AdminProjectsTab() {
 
   const loadProjects = useCallback(async () => {
     try {
-      const res = await api.getAdminProjects();
+      const [res, tax] = await Promise.all([
+        api.getAdminProjects(),
+        api.getAdminTaxonomy().catch(() => ({ platforms: [], categories: [] })),
+      ]);
       setProjects(res.projects);
+      setPlatforms(tax.platforms);
+      setCategories(tax.categories);
     } catch {
       showToast('Không thể tải danh sách dự án.');
     } finally {
@@ -172,7 +220,11 @@ export function AdminProjectsTab() {
   const openCreate = () => {
     setEditingId(null);
     setSlugTouched(false);
-    setForm(EMPTY_FORM);
+    setForm({
+      ...EMPTY_FORM,
+      platform: platforms[0]?.slug || 'ios',
+      category_slug: categories[0]?.slug || 'utilities',
+    });
     setMobilePane('edit');
     setModalOpen(true);
   };
@@ -186,6 +238,7 @@ export function AdminProjectsTab() {
       tagline: p.tagline,
       description_md: p.description_md,
       platform: p.platform,
+      category_slug: p.category_slug || 'utilities',
       tagsText: p.tags.join(', '),
       status: p.status,
       layout: p.layout,
@@ -346,6 +399,7 @@ export function AdminProjectsTab() {
         tagline: form.tagline.trim(),
         description_md: form.description_md,
         platform: form.platform,
+        category_slug: form.category_slug || 'utilities',
         tags: form.tagsText
           .split(',')
           .map((t) => t.trim())
@@ -493,7 +547,7 @@ export function AdminProjectsTab() {
 
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[15px] font-bold">{p.name}</span>
+                        <span className="text-[15px] font-bold [overflow-wrap:anywhere]">{p.name}</span>
                         <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--ap-card)] text-[var(--ap-muted)]">
                           /{p.slug}
                         </span>
@@ -504,7 +558,10 @@ export function AdminProjectsTab() {
                           {st.label}
                         </span>
                         <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--ap-card)] text-[var(--ap-muted)]">
-                          {platformLabel(p.platform)}
+                          {platformLabel(p.platform, platforms)}
+                        </span>
+                        <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--ap-card)] text-[var(--ap-muted)]">
+                          {categoryLabel(p.category_slug || 'utilities', categories)}
                         </span>
                         {p.featured_in_hero ? (
                           <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]">
@@ -513,7 +570,9 @@ export function AdminProjectsTab() {
                           </span>
                         ) : null}
                       </div>
-                      <p className="text-[13px] mt-1 line-clamp-1 text-[var(--ap-muted)]">{p.tagline}</p>
+                      <p className="text-[13px] mt-1 line-clamp-1 text-[var(--ap-muted)] [overflow-wrap:anywhere]">
+                        {p.tagline}
+                      </p>
                       <div className="text-xs mt-1 tabular text-[var(--ap-muted)]">
                         {p.release_count ?? 0} releases • {(p.total_downloads ?? 0).toLocaleString('vi-VN')} lượt tải
                       </div>
@@ -669,12 +728,18 @@ export function AdminProjectsTab() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <UiSelect
                   label="Nền tảng"
                   value={form.platform}
                   onValueChange={(v) => v && setForm((prev) => ({ ...prev, platform: v as Platform }))}
-                  options={PLATFORM_OPTIONS}
+                  options={platformOptions}
+                />
+                <UiSelect
+                  label="Thể loại"
+                  value={form.category_slug}
+                  onValueChange={(v) => v && setForm((prev) => ({ ...prev, category_slug: v }))}
+                  options={categoryOptions}
                 />
                 <UiSelect
                   label="Trạng thái"
@@ -935,7 +1000,12 @@ export function AdminProjectsTab() {
               mobilePane === 'preview' ? 'flex' : 'hidden lg:flex'
             }`}
           >
-            <ProjectLivePreview project={previewProject} siteName={overview.siteName} />
+            <ProjectLivePreview
+              project={previewProject}
+              siteName={overview.siteName}
+              platforms={platforms}
+              categories={categories}
+            />
           </div>
         </div>
       </UiDialog>

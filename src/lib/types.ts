@@ -1,4 +1,4 @@
-export type Platform = 'ios' | 'macos' | 'windows' | 'android' | 'web' | 'cli' | 'lib';
+export type Platform = string;
 export type ProjectStatus = 'live' | 'beta' | 'plan' | 'draft' | 'archived';
 export type ProjectLayout = 'wide' | 'half' | 'compact';
 export type ReleaseChannel = 'stable' | 'beta' | 'nightly';
@@ -6,6 +6,38 @@ export type ReleaseStatus = 'live' | 'draft' | 'plan';
 export type ReviewDeviceType = 'phone' | 'desktop' | 'tablet';
 export type FeedbackCategory = 'bug' | 'suggestion' | 'other';
 export type FeedbackStatus = 'new' | 'reviewed' | 'resolved';
+
+export interface PlatformItem {
+  id: number;
+  slug: string;
+  name: string;
+  short_label: string;
+  icon: string;
+  sort_order: number;
+  is_visible: boolean;
+  project_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CategoryItem {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  icon: string;
+  sort_order: number;
+  is_visible: boolean;
+  show_on_home: boolean;
+  project_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface TaxonomyPayload {
+  platforms: PlatformItem[];
+  categories: CategoryItem[];
+}
 
 export interface SiteSettings {
   site_name: string;
@@ -15,6 +47,10 @@ export interface SiteSettings {
   github_url: string;
   footer_text: string;
   r2_public_domain: string;
+  home_show_categories?: string;
+  home_show_top_downloads?: string;
+  home_show_top_rated?: string;
+  sidebar_hide_empty_platforms?: string;
 }
 
 export interface Release {
@@ -64,6 +100,7 @@ export interface Project {
   tagline: string;
   description_md: string;
   platform: Platform;
+  category_slug: string;
   tags: string[];
   status: ProjectStatus;
   layout: ProjectLayout;
@@ -131,6 +168,8 @@ export interface ReviewsPayload {
 
 export interface SitePayload {
   settings: SiteSettings;
+  platforms?: PlatformItem[];
+  categories?: CategoryItem[];
   projects: Project[];
   heroProjects: Project[];
   metrics: {
@@ -241,6 +280,25 @@ export interface AdminOverview {
   recentReviews: AdminReviewItem[];
 }
 
+export interface R2UsageRef {
+  projectName: string;
+  projectSlug: string;
+  role: 'icon' | 'cover' | 'screenshot' | 'release';
+  detail?: string;
+}
+
+export interface R2ExplorerObject {
+  key: string;
+  size: number;
+  uploaded: string;
+  etag: string;
+  isOrphan: boolean;
+  prefix: string;
+  isImage: boolean;
+  previewUrl: string | null;
+  usedBy: R2UsageRef[];
+}
+
 export interface R2ExplorerPayload {
   totalObjects: number;
   totalBytes: number;
@@ -252,12 +310,5 @@ export interface R2ExplorerPayload {
     totalBytes: number;
     orphanCount: number;
   }[];
-  objects: {
-    key: string;
-    size: number;
-    uploaded: string;
-    etag: string;
-    isOrphan: boolean;
-    prefix: string;
-  }[];
+  objects: R2ExplorerObject[];
 }

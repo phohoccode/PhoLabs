@@ -1,21 +1,13 @@
-import {
-  Compass,
-  Github,
-  Laptop,
-  Monitor,
-  Moon,
-  RefreshCw,
-  Smartphone,
-  Sun,
-  Terminal,
-} from 'lucide-react';
+import { Compass, Github, Moon, RefreshCw, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTheme } from '@/context/ThemeContext';
 import { GoogleAuthButton } from '@/components/GoogleAuthButton';
 import { PhoLabsLogo } from '@/components/PhoLabsLogo';
 import { PwaInstallButton } from '@/components/PwaInstallButton';
+import { getTaxonomyIcon } from '@/lib/taxonomyIcons';
+import type { CategoryItem, PlatformItem } from '@/lib/types';
 
-export type StoreNavKey = 'discover' | 'ios' | 'macos' | 'windows' | 'web-cli' | 'updates';
+export type StoreNavKey = string;
 
 interface StoreShellProps {
   siteName: string;
@@ -24,42 +16,73 @@ interface StoreShellProps {
   altStoreSourceUrl: string;
   activeNav: StoreNavKey;
   onSelectNav?: (nav: StoreNavKey) => void;
+  platforms?: PlatformItem[];
+  categories?: CategoryItem[];
+  activeCategory?: string;
+  onSelectCategory?: (slug: string) => void;
+  projectCountByPlatform?: Record<string, number>;
+  projectCountByCategory?: Record<string, number>;
+  hideEmptyPlatforms?: boolean;
   topBar?: ReactNode;
   fullBleedTop?: ReactNode;
   children: ReactNode;
 }
+
+const FALLBACK_PLATFORMS: PlatformItem[] = [
+  { id: 1, slug: 'ios', name: 'iPhone / iOS', short_label: 'iOS', icon: 'smartphone', sort_order: 1, is_visible: true },
+  { id: 2, slug: 'macos', name: 'macOS', short_label: 'macOS', icon: 'laptop', sort_order: 2, is_visible: true },
+  { id: 3, slug: 'windows', name: 'Windows', short_label: 'Windows', icon: 'monitor', sort_order: 3, is_visible: true },
+  { id: 4, slug: 'android', name: 'Android', short_label: 'Android', icon: 'smartphone', sort_order: 4, is_visible: true },
+  { id: 5, slug: 'web', name: 'Web App', short_label: 'Web', icon: 'globe', sort_order: 5, is_visible: true },
+  { id: 6, slug: 'cli', name: 'CLI / Terminal', short_label: 'CLI', icon: 'terminal', sort_order: 6, is_visible: true },
+];
 
 const SIDEBAR_MAIN: { id: StoreNavKey; label: string; icon: typeof Compass }[] = [
   { id: 'discover', label: 'Khám phá', icon: Compass },
   { id: 'updates', label: 'Cập nhật mới', icon: RefreshCw },
 ];
 
-const SIDEBAR_PLATFORMS: { id: StoreNavKey; label: string; icon: typeof Smartphone }[] = [
-  { id: 'ios', label: 'iPhone / iOS', icon: Smartphone },
-  { id: 'macos', label: 'macOS', icon: Laptop },
-  { id: 'windows', label: 'Windows', icon: Monitor },
-  { id: 'web-cli', label: 'Web / CLI', icon: Terminal },
-];
-
-const MOBILE_TABS: { id: StoreNavKey; label: string; icon: typeof Compass }[] = [
-  { id: 'discover', label: 'Khám phá', icon: Compass },
-  { id: 'ios', label: 'iOS', icon: Smartphone },
-  { id: 'macos', label: 'Máy tính', icon: Laptop },
-  { id: 'updates', label: 'Cập nhật', icon: RefreshCw },
-];
-
 export function StoreShell({
   siteName,
   githubUrl,
   footerText,
-  altStoreSourceUrl,
   activeNav,
   onSelectNav,
+  platforms,
+  categories,
+  activeCategory = 'all',
+  onSelectCategory,
+  projectCountByPlatform,
+  projectCountByCategory,
+  hideEmptyPlatforms = false,
   topBar,
   fullBleedTop,
   children,
 }: StoreShellProps) {
   const { isDark, toggleTheme } = useTheme();
+
+  const resolvedPlatforms = platforms && platforms.length > 0 ? platforms : FALLBACK_PLATFORMS;
+  const visiblePlatforms = resolvedPlatforms.filter((p) => {
+    if (!p.is_visible) return false;
+    if (hideEmptyPlatforms && projectCountByPlatform) {
+      const count = projectCountByPlatform[p.slug] ?? 0;
+      return count > 0 || activeNav === p.slug;
+    }
+    return true;
+  });
+
+  const visibleCategories = (categories ?? []).filter((c) => c.is_visible);
+
+  // Build mobile bottom tabs: Discover + top 2 platforms (preferring ones with apps) + Updates
+  const mobileTopPlatforms = (() => {
+    const sorted = [...visiblePlatforms].sort((a, b) => {
+      const ca = projectCountByPlatform?.[a.slug] ?? 0;
+      const cb = projectCountByPlatform?.[b.slug] ?? 0;
+      if ((ca > 0) !== (cb > 0)) return cb > 0 ? 1 : -1;
+      return a.sort_order - b.sort_order;
+    });
+    return sorted.slice(0, 2);
+  })();
 
   const handleNavClick = (nav: StoreNavKey) => {
     if (onSelectNav) {
@@ -71,7 +94,19 @@ export function StoreShell({
     } else if (nav === 'discover') {
       window.location.href = '/';
     } else {
-      window.location.href = `/?platform=${nav}`;
+      window.location.href = `/?platform=${encodeURIComponent(nav)}`;
+    }
+  };
+
+  const handleCategoryClick = (slug: string) => {
+    if (onSelectCategory) {
+      onSelectCategory(slug);
+      return;
+    }
+    if (slug === 'all') {
+      window.location.href = '/';
+    } else {
+      window.location.href = `/?category=${encodeURIComponent(slug)}`;
     }
   };
 
@@ -79,7 +114,7 @@ export function StoreShell({
     <div className="min-h-screen flex bg-[var(--ap-bg)] text-[var(--ap-text)]">
       {/* DESKTOP FIXED LEFT SIDEBAR */}
       <aside
-        className="hidden lg:flex lg:flex-col lg:w-[228px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-[var(--ap-border)] bg-[var(--ap-bg-alt)] px-3 py-3.5"
+        className="hidden lg:flex lg:flex-col lg:w-[236px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-[var(--ap-border)] bg-[var(--ap-bg-alt)] px-3 py-3.5"
         aria-label="Danh mục kho ứng dụng"
       >
         {/* Brand + Theme Toggle */}
@@ -100,7 +135,7 @@ export function StoreShell({
           </button>
         </div>
 
-        {/* Navigation Sections (Single Source of Truth on Desktop) */}
+        {/* Navigation Sections */}
         <nav className="flex-1 space-y-5 overflow-y-auto no-scrollbar">
           <div>
             <div className="px-2.5 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ap-muted)]">
@@ -108,7 +143,7 @@ export function StoreShell({
             </div>
             <div className="space-y-0.5">
               {SIDEBAR_MAIN.map(({ id, label, icon: Icon }) => {
-                const active = activeNav === id;
+                const active = activeNav === id && (id !== 'discover' || activeCategory === 'all');
                 return (
                   <button
                     key={id}
@@ -121,38 +156,86 @@ export function StoreShell({
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" strokeWidth={2} />
-                    <span>{label}</span>
+                    <span className="truncate">{label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div>
-            <div className="px-2.5 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ap-muted)]">
-              Thiết bị &amp; Nền tảng
+          {visiblePlatforms.length > 0 ? (
+            <div>
+              <div className="px-2.5 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ap-muted)]">
+                Thiết bị &amp; Nền tảng
+              </div>
+              <div className="space-y-0.5">
+                {visiblePlatforms.map((plat) => {
+                  const Icon = getTaxonomyIcon(plat.icon);
+                  const active = activeNav === plat.slug;
+                  const count = projectCountByPlatform?.[plat.slug];
+                  return (
+                    <button
+                      key={plat.slug}
+                      type="button"
+                      onClick={() => handleNavClick(plat.slug)}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-150 ${
+                        active
+                          ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
+                          : 'text-[var(--ap-muted)] hover:bg-[var(--ap-card-strong)] hover:text-[var(--ap-text)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{plat.name}</span>
+                      </span>
+                      {typeof count === 'number' && count > 0 ? (
+                        <span className="text-[11px] font-medium tabular opacity-70 shrink-0">
+                          {count}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="space-y-0.5">
-              {SIDEBAR_PLATFORMS.map(({ id, label, icon: Icon }) => {
-                const active = activeNav === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => handleNavClick(id)}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-150 ${
-                      active
-                        ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
-                        : 'text-[var(--ap-muted)] hover:bg-[var(--ap-card-strong)] hover:text-[var(--ap-text)]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" strokeWidth={2} />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
+          ) : null}
+
+          {visibleCategories.length > 0 ? (
+            <div>
+              <div className="px-2.5 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ap-muted)]">
+                Thể loại
+              </div>
+              <div className="space-y-0.5">
+                {visibleCategories.map((cat) => {
+                  const Icon = getTaxonomyIcon(cat.icon);
+                  const active = activeNav !== 'updates' && activeCategory === cat.slug;
+                  const count = projectCountByCategory?.[cat.slug];
+                  return (
+                    <button
+                      key={cat.slug}
+                      type="button"
+                      onClick={() => handleCategoryClick(active ? 'all' : cat.slug)}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-150 ${
+                        active
+                          ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
+                          : 'text-[var(--ap-muted)] hover:bg-[var(--ap-card-strong)] hover:text-[var(--ap-text)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{cat.name}</span>
+                      </span>
+                      {typeof count === 'number' && count > 0 ? (
+                        <span className="text-[11px] font-medium tabular opacity-70 shrink-0">
+                          {count}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : null}
         </nav>
 
         {/* Bottom Utility Actions */}
@@ -199,21 +282,21 @@ export function StoreShell({
           </div>
         </header>
 
-        {/* OPTIONAL STICKY STORE TOOLBAR (Search + Google Account on Desktop, no duplicate platform tabs) */}
+        {/* OPTIONAL STICKY STORE TOOLBAR */}
         {topBar}
 
-        {/* OPTIONAL FULL-BLEED TOP HERO (e.g., CH Play Dark Detail Banner) */}
+        {/* OPTIONAL FULL-BLEED TOP HERO */}
         {fullBleedTop}
 
         {/* PAGE CONTENT */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 animate-page-in">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 animate-page-in min-w-0">
           {children}
         </main>
 
-        {/* CLEAN PUBLIC FOOTER (aligned to exact content width of <main>) */}
+        {/* CLEAN PUBLIC FOOTER */}
         <footer className="mt-auto w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-[13px] text-[var(--ap-muted)]">
           <div className="py-6 border-t border-[var(--ap-border)] flex flex-wrap items-center justify-between gap-3">
-            <span>{footerText}</span>
+            <span className="[overflow-wrap:anywhere]">{footerText}</span>
             <div className="flex items-center gap-4">
               {githubUrl ? (
                 <a
@@ -236,28 +319,53 @@ export function StoreShell({
       {/* MOBILE FLOATING BOTTOM TAB BAR */}
       <nav
         aria-label="Điều hướng nhanh"
-        className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 glass-bar border border-[var(--ap-border-strong)] rounded-full px-2 py-1.5 shadow-xl flex items-center gap-1"
+        className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 glass-bar border border-[var(--ap-border-strong)] rounded-full px-2 py-1.5 shadow-xl flex items-center gap-1 max-w-[calc(100vw-24px)]"
       >
-        {MOBILE_TABS.map(({ id, label, icon: Icon }) => {
-          const active =
-            activeNav === id ||
-            (id === 'macos' && (activeNav === 'windows' || activeNav === 'web-cli'));
+        <button
+          type="button"
+          onClick={() => handleNavClick('discover')}
+          className={`flex flex-col items-center justify-center min-w-[72px] py-1.5 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+            activeNav === 'discover'
+              ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
+              : 'text-[var(--ap-muted)]'
+          }`}
+        >
+          <Compass className="w-4 h-4 mb-0.5" strokeWidth={2.1} />
+          <span>Khám phá</span>
+        </button>
+
+        {mobileTopPlatforms.map((plat) => {
+          const Icon = getTaxonomyIcon(plat.icon);
+          const active = activeNav === plat.slug;
           return (
             <button
-              key={id}
+              key={plat.slug}
               type="button"
-              onClick={() => handleNavClick(id)}
+              onClick={() => handleNavClick(plat.slug)}
               className={`flex flex-col items-center justify-center min-w-[72px] py-1.5 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                 active
                   ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
                   : 'text-[var(--ap-muted)]'
               }`}
             >
-              <Icon className="w-4 h-4 mb-0.5" strokeWidth={2.1} />
-              <span>{label}</span>
+              <Icon className="w-4 h-4 mb-0.5" />
+              <span>{plat.short_label || plat.name}</span>
             </button>
           );
         })}
+
+        <button
+          type="button"
+          onClick={() => handleNavClick('updates')}
+          className={`flex flex-col items-center justify-center min-w-[72px] py-1.5 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+            activeNav === 'updates'
+              ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
+              : 'text-[var(--ap-muted)]'
+          }`}
+        >
+          <RefreshCw className="w-4 h-4 mb-0.5" strokeWidth={2.1} />
+          <span>Cập nhật</span>
+        </button>
       </nav>
     </div>
   );

@@ -280,12 +280,12 @@ export function AdminFeedbackTab() {
                         </span>
                       </div>
 
-                      <p className="text-sm leading-relaxed text-[var(--ap-text)] whitespace-pre-line">
+                      <p className="text-sm leading-relaxed text-[var(--ap-text)] whitespace-pre-line [overflow-wrap:anywhere]">
                         {item.message}
                       </p>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ap-muted)]">
-                        <span>
+                        <span className="[overflow-wrap:anywhere]">
                           Người gửi:{' '}
                           <strong className="text-[var(--ap-text)]">
                             {item.sender_name || 'Ẩn danh'}
@@ -294,7 +294,7 @@ export function AdminFeedbackTab() {
                         {item.sender_email ? (
                           <a
                             href={`mailto:${item.sender_email}`}
-                            className="text-[var(--ap-blue)] hover:underline"
+                            className="text-[var(--ap-blue)] hover:underline break-all"
                           >
                             {item.sender_email}
                           </a>
@@ -332,7 +332,7 @@ export function AdminFeedbackTab() {
                           </div>
                         </div>
                       ) : item.admin_note ? (
-                        <div className="text-xs px-3 py-2 rounded-lg bg-[var(--ap-card)] text-[var(--ap-muted)] border border-[var(--ap-border)] max-w-xl">
+                        <div className="text-xs px-3 py-2 rounded-lg bg-[var(--ap-card)] text-[var(--ap-muted)] border border-[var(--ap-border)] max-w-xl [overflow-wrap:anywhere]">
                           <strong className="text-[var(--ap-text)]">Ghi chú quản trị:</strong>{' '}
                           {item.admin_note}
                         </div>

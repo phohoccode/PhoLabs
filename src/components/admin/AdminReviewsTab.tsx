@@ -237,9 +237,11 @@ export function AdminReviewsTab() {
 
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-[var(--ap-text)]">{rev.user_name}</span>
+                        <span className="text-sm font-bold text-[var(--ap-text)] [overflow-wrap:anywhere]">
+                          {rev.user_name}
+                        </span>
                         {rev.user_email ? (
-                          <span className="text-xs text-[var(--ap-muted)]">{rev.user_email}</span>
+                          <span className="text-xs text-[var(--ap-muted)] break-all">{rev.user_email}</span>
                         ) : null}
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]">
                           {rev.project_name}
@@ -274,7 +276,7 @@ export function AdminReviewsTab() {
                       </div>
 
                       {rev.comment ? (
-                        <p className="text-sm leading-relaxed text-[var(--ap-text)] whitespace-pre-line">
+                        <p className="text-sm leading-relaxed text-[var(--ap-text)] whitespace-pre-line [overflow-wrap:anywhere]">
                           {rev.comment}
                         </p>
                       ) : (

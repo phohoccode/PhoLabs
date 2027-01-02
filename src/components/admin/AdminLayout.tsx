@@ -13,6 +13,7 @@ import {
   Settings,
   Star,
   Sun,
+  Tags,
   Users,
   X,
 } from 'lucide-react';
@@ -44,6 +45,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
       { to: '/admin/projects', label: 'Dự án', icon: FolderKanban },
+      { to: '/admin/taxonomy', label: 'Danh mục & Nền tảng', icon: Tags },
       { to: '/admin/releases', label: 'Bản phát hành', icon: Package },
     ],
   },
@@ -67,6 +69,7 @@ const NAV_SECTIONS: NavSection[] = [
 const ROUTE_TITLES: Record<string, string> = {
   '/admin': 'Tổng quan',
   '/admin/projects': 'Quản lý Dự án',
+  '/admin/taxonomy': 'Danh mục & Nền tảng',
   '/admin/releases': 'Quản lý Bản phát hành',
   '/admin/users': 'Quản lý Người dùng',
   '/admin/reviews': 'Quản lý Đánh giá',

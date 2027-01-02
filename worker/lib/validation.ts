@@ -39,7 +39,8 @@ export const createProjectSchema = z.object({
   name: z.string().trim().min(1, 'Tên dự án không được để trống').max(100),
   tagline: z.string().trim().min(1, 'Mô tả ngắn không được để trống').max(400),
   description_md: z.string().max(50000).optional().default(''),
-  platform: z.enum(PLATFORMS).default('ios'),
+  platform: slugSchema.default('ios'),
+  category_slug: slugSchema.optional().default('utilities'),
   tags: z.array(z.string().trim().min(1).max(32)).max(12).optional().default([]),
   status: z.enum(PROJECT_STATUSES).default('live'),
   layout: z.enum(PROJECT_LAYOUTS).default('half'),
@@ -65,6 +66,29 @@ export const updateProjectSchema = createProjectSchema.partial();
 export const reorderProjectsSchema = z.object({
   orderedIds: z.array(z.number().int().positive()).min(1).max(500),
 });
+
+export const createPlatformSchema = z.object({
+  slug: slugSchema,
+  name: z.string().trim().min(1, 'Tên nền tảng không được để trống').max(60),
+  short_label: z.string().trim().max(30).optional().default(''),
+  icon: z.string().trim().min(1).max(40).optional().default('smartphone'),
+  sort_order: z.number().int().min(0).max(100000).optional(),
+  is_visible: z.boolean().optional().default(true),
+});
+
+export const updatePlatformSchema = createPlatformSchema.partial();
+
+export const createCategorySchema = z.object({
+  slug: slugSchema,
+  name: z.string().trim().min(1, 'Tên thể loại không được để trống').max(60),
+  description: z.string().trim().max(240).optional().default(''),
+  icon: z.string().trim().min(1).max(40).optional().default('grid'),
+  sort_order: z.number().int().min(0).max(100000).optional(),
+  is_visible: z.boolean().optional().default(true),
+  show_on_home: z.boolean().optional().default(true),
+});
+
+export const updateCategorySchema = createCategorySchema.partial();
 
 export const createPlanReleaseSchema = z.object({
   project_id: z.number().int().positive(),
@@ -127,6 +151,10 @@ export const settingsSchema = z.object({
       (v) => v === '' || /^[a-z0-9.-]+$/i.test(v) || /^https?:\/\/[a-z0-9.-]+$/i.test(v),
       'Tên miền tải tệp không hợp lệ'
     ),
+  home_show_categories: z.enum(['0', '1']).optional(),
+  home_show_top_downloads: z.enum(['0', '1']).optional(),
+  home_show_top_rated: z.enum(['0', '1']).optional(),
+  sidebar_hide_empty_platforms: z.enum(['0', '1']).optional(),
 });
 
 export const deleteR2ObjectsSchema = z.object({
