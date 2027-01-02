@@ -25,6 +25,7 @@ import {
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
 import { UiTextarea } from '@/components/ui/UiTextarea';
+import { UiMarkdownEditor } from '@/components/ui/UiMarkdownEditor';
 import { UiSelect } from '@/components/ui/UiSelect';
 import { UiAlertDialog, UiDialog } from '@/components/ui/UiDialog';
 import { UiCheckbox, UiSwitch } from '@/components/ui/UiControls';
@@ -978,19 +979,14 @@ export function AdminProjectsTab() {
                 />
               </div>
 
-              {/* Description */}
-              <div>
-                <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
-                  Mô tả chi tiết
-                </label>
-                <UiTextarea
-                  rows={8}
-                  value={form.description_md}
-                  onValueChange={(val) => setForm((prev) => ({ ...prev, description_md: val }))}
-                  placeholder="## Tổng quan..."
-                  className="font-mono text-[13px]"
-                />
-              </div>
+              {/* Description with Markdown Preview */}
+              <UiMarkdownEditor
+                label="Mô tả chi tiết"
+                rows={8}
+                value={form.description_md}
+                onValueChange={(val) => setForm((prev) => ({ ...prev, description_md: val }))}
+                placeholder="## Tổng quan..."
+              />
             </form>
           </div>
 

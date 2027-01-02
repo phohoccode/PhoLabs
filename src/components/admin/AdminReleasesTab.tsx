@@ -21,7 +21,7 @@ import {
 } from '@ui-sdk/react/file-input';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
-import { UiTextarea } from '@/components/ui/UiTextarea';
+import { UiMarkdownEditor } from '@/components/ui/UiMarkdownEditor';
 import { UiSelect } from '@/components/ui/UiSelect';
 import { UiAlertDialog, UiDialog } from '@/components/ui/UiDialog';
 import { UiSwitch } from '@/components/ui/UiControls';
@@ -570,7 +570,7 @@ export function AdminReleasesTab() {
         }}
         title="Thêm bản phát hành mới"
         description="Tải tệp cài đặt trực tiếp lên PhoLabs hoặc dán liên kết tải từ GitHub / nguồn ngoài."
-        maxWidthClass="max-w-xl"
+        maxWidthClass="max-w-2xl"
         footer={
           <>
             <UiButton
@@ -811,17 +811,13 @@ export function AdminReleasesTab() {
             </div>
           )}
 
-          <div>
-            <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">
-              Ghi chú phát hành
-            </label>
-            <UiTextarea
-              rows={3}
-              value={changelogMd}
-              onValueChange={setChangelogMd}
-              placeholder="- Cải thiện hiệu năng..."
-            />
-          </div>
+          <UiMarkdownEditor
+            label="Ghi chú phát hành"
+            rows={6}
+            value={changelogMd}
+            onValueChange={setChangelogMd}
+            placeholder="- Cải thiện hiệu năng..."
+          />
 
           <UiSwitch checked={isLatest} onChange={setIsLatest} label="Đặt làm bản mới nhất" />
 
@@ -837,7 +833,7 @@ export function AdminReleasesTab() {
         }}
         title={`Sửa ${editTarget?.project_name ?? ''} v${editTarget?.version ?? ''}`}
         description="Cập nhật số phiên bản, nguồn tải, trạng thái và ghi chú phát hành."
-        maxWidthClass="max-w-lg"
+        maxWidthClass="max-w-2xl"
         footer={
           <>
             <UiButton type="button" variant="outline" size="md" onClick={() => setEditTarget(null)}>
@@ -901,14 +897,13 @@ export function AdminReleasesTab() {
             </div>
           ) : null}
 
-          <div>
-            <label className="block font-medium mb-1.5 text-[var(--ap-muted)]">Ghi chú cập nhật</label>
-            <UiTextarea
-              rows={4}
-              value={editChangelog}
-              onValueChange={setEditChangelog}
-            />
-          </div>
+          <UiMarkdownEditor
+            label="Ghi chú cập nhật"
+            rows={7}
+            value={editChangelog}
+            onValueChange={setEditChangelog}
+            placeholder="- Tính năng mới..."
+          />
         </form>
       </UiDialog>
 
