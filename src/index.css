@@ -251,6 +251,28 @@ aside a,
   }
 }
 
+@keyframes phoHeroInNext {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes phoHeroInPrev {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 /* Astro ClientRouter View Transitions */
 ::view-transition-old(root) {
   animation: phoFadeOut 170ms ease-out both;
@@ -270,6 +292,14 @@ aside a,
 
 .animate-banner-swap {
   animation: phoFadeIn 320ms var(--ease-out-expo) both;
+}
+
+.animate-hero-next {
+  animation: phoHeroInNext 520ms var(--ease-out-expo) both;
+}
+
+.animate-hero-prev {
+  animation: phoHeroInPrev 520ms var(--ease-out-expo) both;
 }
 
 .animate-dialog-backdrop {

@@ -47,6 +47,7 @@ export interface SiteSettings {
   github_url: string;
   footer_text: string;
   r2_public_domain: string;
+  home_show_hero?: string;
   home_show_categories?: string;
   home_show_top_downloads?: string;
   home_show_top_rated?: string;

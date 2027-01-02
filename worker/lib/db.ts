@@ -6,6 +6,7 @@ export interface SiteSettings {
   github_url: string;
   footer_text: string;
   r2_public_domain: string;
+  home_show_hero: string;
   home_show_categories: string;
   home_show_top_downloads: string;
   home_show_top_rated: string;
@@ -21,6 +22,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   github_url: 'https://github.com/phohoccode',
   footer_text: '© 2027 PhoLabs. Phần mềm miễn phí & mã nguồn mở theo giấy phép MIT.',
   r2_public_domain: '',
+  home_show_hero: '1',
   home_show_categories: '1',
   home_show_top_downloads: '1',
   home_show_top_rated: '1',

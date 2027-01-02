@@ -1048,6 +1048,21 @@ adminRoutes.get('/github/latest-release', async (c) => {
   });
 });
 
+async function promotePlanProjectIfLiveRelease(
+  db: D1Database,
+  projectId: number,
+  releaseStatus: string,
+  hasSource: boolean
+): Promise<void> {
+  if (releaseStatus !== 'live' || !hasSource) return;
+  await db
+    .prepare(
+      `UPDATE projects SET status = 'live', updated_at = datetime('now') WHERE id = ? AND status = 'plan'`
+    )
+    .bind(projectId)
+    .run();
+}
+
 // Create a plan/draft release OR a live external-link release (GitHub Releases / direct URL)
 adminRoutes.post('/releases', async (c) => {
   let body: unknown;
@@ -1101,6 +1116,13 @@ adminRoutes.post('/releases', async (c) => {
       d.released_at || null
     )
     .first<ReleaseRow>();
+
+  await promotePlanProjectIfLiveRelease(
+    c.env.DB,
+    d.project_id,
+    d.status,
+    Boolean(d.external_url?.trim())
+  );
 
   return c.json({ release: inserted }, 201);
 });
@@ -1185,6 +1207,8 @@ adminRoutes.post('/releases/upload', async (c) => {
     )
     .first<ReleaseRow>();
 
+  await promotePlanProjectIfLiveRelease(c.env.DB, project.id, status, true);
+
   logInfo('release_uploaded', {
     releaseId: inserted?.id,
     r2Key,
@@ -1259,6 +1283,9 @@ adminRoutes.post('/releases/multipart/complete', async (c) => {
     await c.env.DB.prepare('UPDATE releases SET is_latest = 0 WHERE project_id = ?').bind(body.project_id).run();
   }
 
+  const finalMultipartStatus = (RELEASE_STATUSES as readonly string[]).includes(body.status || '')
+    ? body.status!
+    : 'live';
   const inserted = await c.env.DB.prepare(
     `INSERT INTO releases (
       project_id, version, channel, status, is_latest, r2_key, file_name,
@@ -1270,7 +1297,7 @@ adminRoutes.post('/releases/multipart/complete', async (c) => {
       body.project_id,
       body.version.trim(),
       (RELEASE_CHANNELS as readonly string[]).includes(body.channel || '') ? body.channel : 'stable',
-      (RELEASE_STATUSES as readonly string[]).includes(body.status || '') ? body.status : 'live',
+      finalMultipartStatus,
       isLatest ? 1 : 0,
       body.key,
       sanitizeFileName(body.file_name),
@@ -1279,6 +1306,8 @@ adminRoutes.post('/releases/multipart/complete', async (c) => {
       (body.changelog_md || '').trim()
     )
     .first<ReleaseRow>();
+
+  await promotePlanProjectIfLiveRelease(c.env.DB, body.project_id, finalMultipartStatus, true);
 
   return c.json({ release: inserted }, 201);
 });
@@ -1362,6 +1391,13 @@ adminRoutes.patch('/releases/:id', async (c) => {
       id
     )
     .first<ReleaseRow>();
+
+  await promotePlanProjectIfLiveRelease(
+    c.env.DB,
+    existing.project_id,
+    nextStatus,
+    Boolean(existing.r2_key?.trim() || nextExternalUrl?.trim())
+  );
 
   return c.json({ release: updated });
 });

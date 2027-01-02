@@ -135,6 +135,19 @@ export function AdminSettingsTab() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
             <UiSwitch
+              checked={settings.home_show_hero !== '0'}
+              onChange={(checked) =>
+                setSettings({ ...settings, home_show_hero: checked ? '1' : '0' })
+              }
+              label="Hiển thị Banner Ứng dụng nổi bật"
+            />
+            <p className="text-xs text-[var(--ap-muted)] mt-1.5 pl-12">
+              Slider các ứng dụng được đánh dấu Nổi bật ở đầu Trang chủ (Khám phá).
+            </p>
+          </div>
+
+          <div className="rounded-xl p-3.5 border border-[var(--ap-border)] bg-[var(--ap-card)]">
+            <UiSwitch
               checked={settings.home_show_categories !== '0'}
               onChange={(checked) =>
                 setSettings({ ...settings, home_show_categories: checked ? '1' : '0' })

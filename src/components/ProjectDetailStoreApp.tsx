@@ -230,7 +230,7 @@ function ProjectDetailContent({
         categories={categories}
         topBar={topBar}
       >
-        <div className="max-w-lg mx-auto my-16 py-10 text-center border-y border-[var(--ap-border)]">
+        <div className="max-w-lg mx-auto my-16 py-10 text-center">
           <h1 className="text-2xl sm:text-3xl font-bold tight mb-2">Không tìm thấy ứng dụng</h1>
           <p className="text-sm text-[var(--ap-muted)] mb-6">
             Ứng dụng có thể đã bị ẩn hoặc đường dẫn không tồn tại.
@@ -246,7 +246,7 @@ function ProjectDetailContent({
   const latestRelease = releases[0] ?? null;
   const latestLive = releases.find((r) => isLiveDownloadable(r)) ?? null;
   const totalDownloads = releases.reduce((sum, r) => sum + (r.download_count || 0), 0);
-  const st = projectStatusMeta(project.status);
+  const st = projectStatusMeta(latestLive && project.status === 'plan' ? 'live' : project.status);
   const heroBgImage = project.cover_url || project.screenshot_urls?.[0] || '';
   const defaultReviewDevice: ReviewDeviceType =
     project.platform === 'macos' || project.platform === 'windows' || project.platform === 'cli'
@@ -549,7 +549,7 @@ function ProjectDetailContent({
       {/* CH PLAY 2-COLUMN BODY (Images 5 & 6) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
         {/* LEFT MAIN COLUMN (8 cols) */}
-        <div className="lg:col-span-8 min-w-0 space-y-8">
+        <div className="lg:col-span-8 min-w-0 space-y-10">
           {/* 1. HORIZONTAL SCREENSHOT GALLERY + LIGHTBOX (Image 5) */}
           <ScreenshotGallery project={project} />
 
@@ -587,7 +587,7 @@ function ProjectDetailContent({
           {/* 3. WHAT'S NEW */}
           {latestRelease && latestRelease.changelog_md ? (
             <Reveal>
-              <section className="pt-7 border-t border-[var(--ap-border)]">
+              <section>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h2 className="text-xl font-bold tight">Có gì mới ở v{latestRelease.version}</h2>
                   <span className="text-[13px] tabular text-[var(--ap-muted)]">
@@ -615,10 +615,10 @@ function ProjectDetailContent({
 
           {/* 5. VERSION HISTORY */}
           <Reveal>
-            <section className="pt-7 border-t border-[var(--ap-border)]">
+            <section>
               <h2 className="text-xl font-bold tight mb-3.5">Lịch sử phiên bản</h2>
               {historyItems.length === 0 ? (
-                <div className="border-y border-[var(--ap-border)] py-8 text-center text-sm text-[var(--ap-muted)]">
+                <div className="py-8 text-center text-sm text-[var(--ap-muted)]">
                   Chưa có phiên bản nào cho ứng dụng này.
                 </div>
               ) : (
@@ -637,7 +637,7 @@ function ProjectDetailContent({
           <section aria-label="Thông tin ứng dụng" className="space-y-3">
             <h3 className="text-base font-bold tight text-[var(--ap-text)]">Thông tin ứng dụng</h3>
 
-            <dl className="divide-y divide-[var(--ap-border)] border-y border-[var(--ap-border)] text-[13px]">
+            <dl className="rounded-2xl bg-[var(--ap-bg-alt)]/75 px-4 py-1.5 text-[13px]">
               <div className="py-2.5 flex items-center justify-between gap-3">
                 <dt className="text-[var(--ap-muted)] shrink-0">Nhà phát triển</dt>
                 <dd className="font-semibold text-[var(--ap-text)] text-right [overflow-wrap:anywhere]">

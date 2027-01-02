@@ -32,17 +32,21 @@ export function UiAccordion({
       multiple={multiple}
       collapsible
       defaultValue={defaultValue}
-      className={`w-full border-y border-[var(--ap-border)] divide-y divide-[var(--ap-border)] ${className}`}
+      className={`w-full space-y-2 ${className}`}
     >
       {items.map((item) => (
-        <AccordionItem key={item.value} value={item.value} className="w-full">
+        <AccordionItem
+          key={item.value}
+          value={item.value}
+          className="w-full rounded-xl bg-[var(--ap-bg-alt)]/75 overflow-hidden"
+        >
           <AccordionHeader className="flex w-full">
-            <AccordionTrigger className="group flex w-full items-center justify-between gap-4 px-1.5 sm:px-2.5 py-3.5 text-left cursor-pointer hover:bg-[var(--ap-bg-alt)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071E3]">
+            <AccordionTrigger className="group flex w-full items-center justify-between gap-4 px-3.5 py-3.5 text-left cursor-pointer hover:bg-[var(--ap-bg-alt)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071E3]">
               <div className="min-w-0 flex-1">{item.trigger}</div>
               <ChevronDown className="w-4 h-4 shrink-0 text-[var(--ap-muted)] transition-transform duration-200 group-aria-expanded:rotate-180" />
             </AccordionTrigger>
           </AccordionHeader>
-          <AccordionPanel className="animate-accordion-panel px-1.5 sm:px-2.5 pb-4 pt-2 bg-transparent min-w-0 [overflow-wrap:anywhere]">
+          <AccordionPanel className="animate-accordion-panel px-3.5 pb-4 pt-1 bg-transparent min-w-0 [overflow-wrap:anywhere]">
             {item.content}
           </AccordionPanel>
         </AccordionItem>

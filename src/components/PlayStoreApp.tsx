@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { ChevronRight, Download, Search, Star, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, Search, Star, X } from 'lucide-react';
 import { UiButton } from '@/components/ui/UiButton';
 import { UiInput } from '@/components/ui/UiInput';
 import { UiTabs, type UiTabOption } from '@/components/ui/UiTabs';
@@ -11,6 +11,8 @@ import { StoreShell, type StoreNavKey } from '@/components/StoreShell';
 import { GoogleAuthButton } from '@/components/GoogleAuthButton';
 import { AppIconSvg } from '@/components/AppIconSvg';
 import { AppPreview16x9 } from '@/components/AppPreview16x9';
+import { FeaturedHeroBanner } from '@/components/FeaturedHeroBanner';
+import { CategoriesHubView } from '@/components/CategoriesHubView';
 import { Reveal } from '@/components/Motion';
 import { getTaxonomyIcon } from '@/lib/taxonomyIcons';
 import type {
@@ -66,6 +68,7 @@ function PlayStoreContent({
   const [releaseStatus, setReleaseStatus] = useState<ReleaseStatusFilter>('all');
   const [activeNav, setActiveNav] = useState<StoreNavKey>('discover');
 
+  const showHeroSetting = settings.home_show_hero !== '0';
   const showCategoriesSetting = settings.home_show_categories !== '0';
   const showTopDownloadsSetting = settings.home_show_top_downloads !== '0';
   const showTopRatedSetting = settings.home_show_top_rated !== '0';
@@ -83,6 +86,11 @@ function PlayStoreContent({
       }
       if (tab === 'updates' || window.location.hash === '#releases') {
         setActiveNav('updates');
+      } else if (tab === 'categories') {
+        setActiveNav('categories');
+      } else if (tab === 'devices') {
+        setActiveNav('devices');
+        if (qs && qs !== 'all') setPlatform(qs);
       } else {
         if (qs && qs !== 'all') {
           setPlatform(qs);
@@ -98,6 +106,11 @@ function PlayStoreContent({
   }, []);
 
   const isUpdatesView = activeNav === 'updates';
+  const isCategoriesHubView = activeNav === 'categories' && !searchQuery.trim();
+  const isDevicesMode =
+    activeNav === 'devices' ||
+    (activeNav !== 'discover' && activeNav !== 'categories' && activeNav !== 'updates');
+
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
 
   const projectCountByPlatform = useMemo(() => {
@@ -162,12 +175,26 @@ function PlayStoreContent({
       .filter((shelf) => shelf.apps.length > 0);
   }, [visibleCategories, projects, showCategoriesSetting]);
 
+  const featuredProjects = useMemo(() => {
+    const flagged = projects.filter((p) => p.featured_in_hero);
+    return flagged.length > 0 ? flagged : projects.slice(0, 3);
+  }, [projects]);
+
   const showDiscoverHighlights =
     !isUpdatesView &&
+    !isCategoriesHubView &&
+    activeNav === 'discover' &&
     platform === 'all' &&
     category === 'all' &&
     !searchQuery.trim() &&
     projects.length > 0;
+
+  const hasDiscoverShelves =
+    showDiscoverHighlights &&
+    (categoryShelves.length > 0 || showTopDownloadsSetting || showTopRatedSetting);
+
+  const showHeroBanner = showDiscoverHighlights && showHeroSetting && featuredProjects.length > 0;
+  const showCatalogGrid = !showDiscoverHighlights || (!showHeroBanner && !hasDiscoverShelves);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -224,6 +251,11 @@ function PlayStoreContent({
       url.searchParams.delete('category');
       if (nextNav === 'updates') {
         url.searchParams.set('tab', 'updates');
+      } else if (nextNav === 'categories') {
+        url.searchParams.set('tab', 'categories');
+      } else if (nextNav === 'devices') {
+        url.searchParams.set('tab', 'devices');
+        if (nextPlatform !== 'all') url.searchParams.set('platform', nextPlatform);
       } else {
         if (nextPlatform !== 'all') url.searchParams.set('platform', nextPlatform);
         if (nextCategory !== 'all') url.searchParams.set('category', nextCategory);
@@ -241,6 +273,20 @@ function PlayStoreContent({
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    if (nav === 'categories') {
+      setPlatform('all');
+      setCategory('all');
+      setSearchQuery('');
+      syncUrl('all', 'all', 'categories');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (nav === 'devices') {
+      setCategory('all');
+      syncUrl(platform, 'all', 'devices');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (nav === 'discover') {
       setPlatform('all');
       setCategory('all');
@@ -248,23 +294,31 @@ function PlayStoreContent({
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    // Specific platform clicked (from Desktop Sidebar or Categories Hub)
     setPlatform(nav);
-    syncUrl(nav, category, nav);
+    setCategory('all');
+    syncUrl(nav, 'all', nav);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectPlatformChip = (next: string) => {
-    const nextNav = next === 'all' ? 'discover' : next;
+    const nextNav = next === 'all' ? 'devices' : next;
     setPlatform(next);
     setActiveNav(nextNav);
     syncUrl(next, category, nextNav);
   };
 
   const handleSelectCategory = (nextCat: string) => {
-    const nextNav = activeNav === 'updates' ? (platform === 'all' ? 'discover' : platform) : activeNav;
+    if (nextCat === 'all') {
+      setCategory('all');
+      setActiveNav(platform === 'all' ? 'discover' : platform);
+      syncUrl(platform, 'all', platform === 'all' ? 'discover' : platform);
+      return;
+    }
+    setPlatform('all');
     setCategory(nextCat);
-    setActiveNav(nextNav);
-    syncUrl(platform, nextCat, nextNav);
+    setActiveNav('discover');
+    syncUrl('all', nextCat, 'discover');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -281,54 +335,74 @@ function PlayStoreContent({
     category === 'all' ? undefined : activeCategoryObj?.name ?? categoryLabel(category, categories);
 
   const catalogHeading = (() => {
+    if (searchQuery.trim()) {
+      return `Kết quả cho “${searchQuery.trim()}”`;
+    }
     if (platform !== 'all' && category !== 'all') {
       return `${activeCategoryLabel} cho ${activePlatformLabel}`;
     }
     if (category !== 'all') {
-      return `Ứng dụng ${activeCategoryLabel}`;
+      return activeCategoryLabel || 'Thể loại';
     }
     if (platform !== 'all') {
       return `Ứng dụng cho ${activePlatformLabel}`;
     }
+    if (activeNav === 'devices') {
+      return 'Ứng dụng theo Thiết bị & Nền tảng';
+    }
     return 'Ứng dụng miễn phí & mã nguồn mở';
   })();
 
+  const showMobilePlatformChips = isDevicesMode && visiblePlatforms.length > 0;
+
+  const handleSearchChange = (val: string) => {
+    setSearchQuery(val);
+    if (val.trim() && activeNav === 'categories') {
+      setActiveNav('discover');
+    }
+  };
+
+  const searchPlaceholder = isUpdatesView
+    ? 'Tìm phiên bản, ứng dụng, ghi chú cập nhật…'
+    : 'Tìm ứng dụng, thể loại, nền tảng…';
+
   const topBar = (
-    <div className="sticky top-13 lg:top-0 z-20 glass-bar border-b border-[var(--ap-border)]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col gap-2.5">
-        <div className="flex items-center justify-between gap-3">
+    <div
+      className={`sticky top-13 lg:top-0 z-20 glass-bar border-b border-[var(--ap-border)] ${
+        showMobilePlatformChips ? 'block' : 'hidden lg:block'
+      }`}
+    >
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-3 flex flex-col gap-2.5">
+        {/* Desktop Search + Active Filters + Google Auth */}
+        <div className="hidden lg:flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <div className="w-full max-w-md min-w-0">
               <UiInput
                 value={searchQuery}
-                onValueChange={setSearchQuery}
-                placeholder={
-                  isUpdatesView
-                    ? 'Tìm phiên bản, ứng dụng, ghi chú cập nhật…'
-                    : 'Tìm ứng dụng, thể loại, nền tảng…'
-                }
+                onValueChange={handleSearchChange}
+                placeholder={searchPlaceholder}
                 aria-label="Tìm kiếm"
                 start={<Search />}
                 className="w-full !rounded-full"
               />
             </div>
 
-            {!isUpdatesView && platform !== 'all' ? (
+            {!isUpdatesView && !isCategoriesHubView && platform !== 'all' ? (
               <button
                 type="button"
-                onClick={() => handleSelectPlatformChip('all')}
-                className="hidden lg:inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] hover:opacity-85 cursor-pointer transition-opacity shrink-0"
+                onClick={() => handleSidebarNav('discover')}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] hover:opacity-85 cursor-pointer transition-opacity shrink-0"
               >
                 <span>{activePlatformLabel}</span>
                 <X className="w-3.5 h-3.5" />
               </button>
             ) : null}
 
-            {!isUpdatesView && category !== 'all' ? (
+            {!isUpdatesView && !isCategoriesHubView && category !== 'all' ? (
               <button
                 type="button"
                 onClick={() => handleSelectCategory('all')}
-                className="hidden lg:inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] hover:opacity-85 cursor-pointer transition-opacity shrink-0"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] hover:opacity-85 cursor-pointer transition-opacity shrink-0"
               >
                 <span>{activeCategoryLabel}</span>
                 <X className="w-3.5 h-3.5" />
@@ -336,34 +410,35 @@ function PlayStoreContent({
             ) : null}
           </div>
 
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <GoogleAuthButton />
           </div>
         </div>
 
-        {/* Mobile-only platform chips in Discover view */}
-        {!isUpdatesView && visiblePlatforms.length > 0 ? (
+        {/* Single clean platform selector row ONLY inside the "Thiết bị" tab on Mobile/Tablet (< lg) */}
+        {showMobilePlatformChips ? (
           <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => handleSelectPlatformChip('all')}
-              className={`h-8.5 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border ${
+              className={`h-8.5 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border shrink-0 ${
                 platform === 'all'
                   ? 'border-[#0071E3] bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] dark:border-[#2997FF]'
                   : 'border-[var(--ap-border)] bg-[var(--ap-card-strong)] text-[var(--ap-muted)]'
               }`}
             >
-              <span>Tất cả</span>
+              <span>Tất cả thiết bị</span>
             </button>
             {visiblePlatforms.map((plat) => {
               const Icon = getTaxonomyIcon(plat.icon);
               const active = platform === plat.slug;
+              const count = projectCountByPlatform[plat.slug] ?? 0;
               return (
                 <button
                   key={plat.slug}
                   type="button"
                   onClick={() => handleSelectPlatformChip(plat.slug)}
-                  className={`h-8.5 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border ${
+                  className={`h-8.5 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border shrink-0 ${
                     active
                       ? 'border-[#0071E3] bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] dark:border-[#2997FF]'
                       : 'border-[var(--ap-border)] bg-[var(--ap-card-strong)] text-[var(--ap-muted)]'
@@ -371,6 +446,9 @@ function PlayStoreContent({
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{plat.name}</span>
+                  {count > 0 ? (
+                    <span className="text-[11px] opacity-65 tabular">{count}</span>
+                  ) : null}
                 </button>
               );
             })}
@@ -462,211 +540,249 @@ function PlayStoreContent({
       activeNav={activeNav}
       onSelectNav={handleSidebarNav}
       platforms={platforms}
-      categories={visibleCategories}
+      categories={showCategoriesSetting ? visibleCategories : []}
       activeCategory={category}
       onSelectCategory={handleSelectCategory}
       projectCountByPlatform={projectCountByPlatform}
       projectCountByCategory={projectCountByCategory}
       hideEmptyPlatforms={hideEmptyPlatforms}
+      mobileSearch={{
+        value: searchQuery,
+        onChange: handleSearchChange,
+        placeholder: searchPlaceholder,
+      }}
+      hasMobileSubBar={showMobilePlatformChips}
       topBar={topBar}
     >
-      {!isUpdatesView ? (
-        /* DISCOVER / PLATFORM & CATEGORY CATALOG VIEW */
-        <section key={`catalog-${platform}-${category}`} id="catalog" className="animate-banner-swap min-w-0">
-          {/* Category Filter Pill Strip (App Store / CH Play style) */}
-          {showCategoriesSetting && visibleCategories.length > 0 ? (
-            <div
-              className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-1"
-              aria-label="Lọc theo thể loại"
-            >
-              <button
-                type="button"
-                onClick={() => handleSelectCategory('all')}
-                className={`h-8.5 px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border shrink-0 ${
-                  category === 'all'
-                    ? 'border-[#0071E3] bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] dark:border-[#2997FF]'
-                    : 'border-[var(--ap-border)] bg-[var(--ap-bg-alt)] text-[var(--ap-muted)] hover:text-[var(--ap-text)]'
-                }`}
-              >
-                <span>Tất cả thể loại</span>
-              </button>
-              {visibleCategories.map((cat) => {
-                const Icon = getTaxonomyIcon(cat.icon);
-                const active = category === cat.slug;
-                const count = projectCountByCategory[cat.slug] ?? 0;
-                return (
-                  <button
-                    key={cat.slug}
-                    type="button"
-                    onClick={() => handleSelectCategory(active ? 'all' : cat.slug)}
-                    className={`h-8.5 px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border shrink-0 ${
-                      active
-                        ? 'border-[#0071E3] bg-[var(--ap-blue-soft)] text-[var(--ap-blue)] dark:border-[#2997FF]'
-                        : 'border-[var(--ap-border)] bg-[var(--ap-bg-alt)] text-[var(--ap-muted)] hover:text-[var(--ap-text)]'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{cat.name}</span>
-                    {count > 0 ? (
-                      <span className="text-[11px] opacity-65 tabular">{count}</span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
-          <div className="flex items-baseline justify-between gap-3 mb-4">
+      {isUpdatesView ? (
+        /* DEDICATED UPDATES / RELEASES VIEW */
+        <section key="updates-view" id="releases" className="animate-banner-swap min-w-0">
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold tight leading-snug [overflow-wrap:anywhere]">
-                {catalogHeading}
-              </h1>
-              {activeCategoryObj?.description ? (
-                <p className="text-xs sm:text-sm text-[var(--ap-muted)] mt-0.5 [overflow-wrap:anywhere]">
-                  {activeCategoryObj.description}
-                </p>
-              ) : null}
+              <h1 className="text-xl sm:text-2xl font-bold tight">Cập nhật mới nhất</h1>
+              <p className="text-sm text-[var(--ap-muted)] mt-0.5">
+                Bấm vào từng bản phát hành để xem ghi chú cập nhật và tải về nhanh.
+              </p>
             </div>
-            <span className="text-[13px] font-medium tabular text-[var(--ap-muted)] shrink-0">
-              {filteredProjects.length} kết quả
-            </span>
+
+            <UiTabs
+              aria-label="Lọc trạng thái phiên bản"
+              size="sm"
+              value={releaseStatus}
+              onValueChange={setReleaseStatus}
+              options={RELEASE_STATUS_TABS}
+            />
           </div>
 
-          {filteredProjects.length === 0 ? (
-            <div className="border-y border-[var(--ap-border)] py-12 text-center space-y-3">
-              <div className="text-sm font-semibold text-[var(--ap-text)]">
-                Không tìm thấy ứng dụng phù hợp
-              </div>
-              <p className="text-xs text-[var(--ap-muted)]">
-                Thử đổi bộ lọc thể loại, nền tảng hoặc từ khóa tìm kiếm khác.
-              </p>
-              {platform !== 'all' || category !== 'all' || searchQuery.trim() ? (
-                <div>
-                  <UiButton
-                    variant="soft"
-                    size="sm"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setPlatform('all');
-                      setCategory('all');
-                      setActiveNav('discover');
-                      syncUrl('all', 'all', 'discover');
-                    }}
-                  >
-                    Xem tất cả ứng dụng
-                  </UiButton>
-                </div>
-              ) : null}
+          {releaseAccordionItems.length === 0 ? (
+            <div className="py-12 text-center text-sm text-[var(--ap-muted)]">
+              Chưa có phiên bản nào trong mục này.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredProjects.map((project, idx) => {
-                const liveRel = isLiveDownloadable(project.latest_release)
-                  ? project.latest_release!
-                  : null;
-                const st = projectStatusMeta(project.status);
-                const catName = categoryLabel(project.category_slug || 'utilities', categories);
+            <UiAccordion
+              items={releaseAccordionItems}
+              defaultValue={filteredReleases[0] ? [String(filteredReleases[0].id)] : undefined}
+            />
+          )}
+        </section>
+      ) : isCategoriesHubView ? (
+        /* APPLE APP STORE-STYLE COLORFUL CATEGORIES DIRECTORY */
+        <CategoriesHubView
+          categories={visibleCategories}
+          platforms={visiblePlatforms}
+          projectCountByCategory={projectCountByCategory}
+          projectCountByPlatform={projectCountByPlatform}
+          onSelectCategory={handleSelectCategory}
+          onSelectPlatform={(slug) => handleSidebarNav(slug)}
+        />
+      ) : (
+        /* DISCOVER / DEVICES / CATEGORY FILTERED CATALOG VIEW */
+        <section key={`catalog-${activeNav}-${platform}-${category}`} id="catalog" className="animate-banner-swap min-w-0">
+          {/* FEATURED HERO BANNER SLIDER (Default Discover view only) */}
+          {showHeroBanner ? (
+            <FeaturedHeroBanner
+              projects={featuredProjects}
+              platforms={platforms}
+              categories={visibleCategories}
+            />
+          ) : null}
 
-                return (
-                  <article
-                    key={project.id}
-                    style={{ '--stagger-i': idx } as CSSProperties}
-                    className="flat-app-card animate-stagger group flex flex-col min-w-0"
+          {/* FILTERED / SEARCH / DEVICES APP GRID */}
+          {showCatalogGrid ? (
+            <>
+              {/* Quick Back to Categories Hub when browsing a selected category */}
+              {category !== 'all' && !searchQuery.trim() ? (
+                <div className="mb-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSidebarNav('categories')}
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-[var(--ap-blue)] hover:opacity-80 cursor-pointer transition-opacity"
                   >
-                    {/* Top 16:9 Preview Banner */}
-                    <a
-                      href={`/projects/${project.slug}`}
-                      className="block border-b border-[var(--ap-border)]"
-                    >
-                      <AppPreview16x9 project={project} />
-                    </a>
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Danh mục</span>
+                  </button>
+                </div>
+              ) : null}
 
-                    {/* Bottom App Info Area */}
-                    <div className="p-4 flex flex-col gap-2.5 flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2.5 min-w-0">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <a href={`/projects/${project.slug}`} className="shrink-0">
-                            <AppIconSvg
-                              name={project.name}
-                              slug={project.slug}
-                              iconUrl={project.icon_url}
-                              accentGradient={project.accent_gradient}
-                              size="sm"
-                            />
-                          </a>
-                          <div className="min-w-0">
-                            <h2 className="text-[15px] leading-[1.25] font-semibold truncate">
-                              <a
-                                href={`/projects/${project.slug}`}
-                                className="hover:text-[var(--ap-blue)] transition-colors text-[var(--ap-text)]"
-                              >
-                                {project.name}
+              <div className="flex items-baseline justify-between gap-3 mb-4">
+                <div className="min-w-0">
+                  <h1 className="text-xl sm:text-2xl font-bold tight leading-snug [overflow-wrap:anywhere]">
+                    {catalogHeading}
+                  </h1>
+                  {activeCategoryObj?.description ? (
+                    <p className="text-xs sm:text-sm text-[var(--ap-muted)] mt-0.5 [overflow-wrap:anywhere]">
+                      {activeCategoryObj.description}
+                    </p>
+                  ) : null}
+                </div>
+                <span className="text-[13px] font-medium tabular text-[var(--ap-muted)] shrink-0">
+                  {filteredProjects.length} kết quả
+                </span>
+              </div>
+
+              {filteredProjects.length === 0 ? (
+                <div className="py-14 text-center space-y-3">
+                  <div className="text-sm font-semibold text-[var(--ap-text)]">
+                    Không tìm thấy ứng dụng phù hợp
+                  </div>
+                  <p className="text-xs text-[var(--ap-muted)]">
+                    Thử chọn nền tảng, thể loại hoặc từ khóa tìm kiếm khác.
+                  </p>
+                  {platform !== 'all' || category !== 'all' || searchQuery.trim() ? (
+                    <div className="flex items-center justify-center gap-2">
+                      <UiButton
+                        variant="soft"
+                        size="sm"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setPlatform('all');
+                          setCategory('all');
+                          setActiveNav('discover');
+                          syncUrl('all', 'all', 'discover');
+                        }}
+                      >
+                        Về Trang khám phá
+                      </UiButton>
+                      <UiButton
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleSidebarNav('categories')}
+                      >
+                        Xem tất cả Danh mục
+                      </UiButton>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {filteredProjects.map((project, idx) => {
+                    const liveRel = isLiveDownloadable(project.latest_release)
+                      ? project.latest_release!
+                      : null;
+                    const st = projectStatusMeta(liveRel && project.status === 'plan' ? 'live' : project.status);
+                    const catName = categoryLabel(project.category_slug || 'utilities', categories);
+
+                    return (
+                      <article
+                        key={project.id}
+                        style={{ '--stagger-i': idx } as CSSProperties}
+                        className="flat-app-card animate-stagger group flex flex-col min-w-0"
+                      >
+                        {/* Top 16:9 Preview Banner */}
+                        <a
+                          href={`/projects/${project.slug}`}
+                          className="block border-b border-[var(--ap-border)]"
+                        >
+                          <AppPreview16x9 project={project} />
+                        </a>
+
+                        {/* Bottom App Info Area */}
+                        <div className="p-4 flex flex-col gap-2.5 flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2.5 min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <a href={`/projects/${project.slug}`} className="shrink-0">
+                                <AppIconSvg
+                                  name={project.name}
+                                  slug={project.slug}
+                                  iconUrl={project.icon_url}
+                                  accentGradient={project.accent_gradient}
+                                  size="sm"
+                                />
                               </a>
-                            </h2>
-                            {/* Single-line clean metadata */}
-                            <div className="flex items-center gap-1.5 text-xs text-[var(--ap-muted)] mt-0.5 tabular whitespace-nowrap overflow-hidden">
-                              <span className="shrink-0">{platformLabel(project.platform, platforms)}</span>
-                              <span>•</span>
-                              <span className="truncate">{catName}</span>
-                              {liveRel ? (
-                                (project.review_count ?? 0) > 0 ? (
-                                  <>
-                                    <span>•</span>
-                                    <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--ap-text)] shrink-0">
-                                      {(project.avg_rating ?? 0).toFixed(1).replace('.', ',')}
-                                      <Star className="w-3 h-3 fill-current text-[var(--ap-blue)]" />
-                                    </span>
-                                  </>
-                                ) : liveRel.file_size_bytes > 0 ? (
-                                  <>
-                                    <span>•</span>
-                                    <span className="shrink-0">{formatBytes(liveRel.file_size_bytes)}</span>
-                                  </>
-                                ) : null
-                              ) : (
-                                <>
+                              <div className="min-w-0">
+                                <h2 className="text-[15px] leading-[1.25] font-semibold truncate">
+                                  <a
+                                    href={`/projects/${project.slug}`}
+                                    className="hover:text-[var(--ap-blue)] transition-colors text-[var(--ap-text)]"
+                                  >
+                                    {project.name}
+                                  </a>
+                                </h2>
+                                <div className="flex items-center gap-1.5 text-xs text-[var(--ap-muted)] mt-0.5 tabular whitespace-nowrap overflow-hidden">
+                                  <span className="shrink-0">{platformLabel(project.platform, platforms)}</span>
                                   <span>•</span>
-                                  <span style={{ color: st.color }} className="font-semibold shrink-0">
-                                    {st.label}
-                                  </span>
-                                </>
+                                  <span className="truncate">{catName}</span>
+                                  {liveRel ? (
+                                    (project.review_count ?? 0) > 0 ? (
+                                      <>
+                                        <span>•</span>
+                                        <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--ap-text)] shrink-0">
+                                          {(project.avg_rating ?? 0).toFixed(1).replace('.', ',')}
+                                          <Star className="w-3 h-3 fill-current text-[var(--ap-blue)]" />
+                                        </span>
+                                      </>
+                                    ) : liveRel.file_size_bytes > 0 ? (
+                                      <>
+                                        <span>•</span>
+                                        <span className="shrink-0">{formatBytes(liveRel.file_size_bytes)}</span>
+                                      </>
+                                    ) : null
+                                  ) : (
+                                    <>
+                                      <span>•</span>
+                                      <span style={{ color: st.color }} className="font-semibold shrink-0">
+                                        {st.label}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="shrink-0">
+                              {liveRel ? (
+                                <UiButton
+                                  variant="primary"
+                                  size="sm"
+                                  href={`/api/download/${liveRel.id}`}
+                                  rel="nofollow"
+                                >
+                                  Tải về
+                                </UiButton>
+                              ) : (
+                                <UiButton variant="soft" size="sm" href={`/projects/${project.slug}`}>
+                                  Chi tiết
+                                </UiButton>
                               )}
                             </div>
                           </div>
-                        </div>
 
-                        <div className="shrink-0">
-                          {liveRel ? (
-                            <UiButton
-                              variant="primary"
-                              size="sm"
-                              href={`/api/download/${liveRel.id}`}
-                              rel="nofollow"
-                            >
-                              Tải về
-                            </UiButton>
-                          ) : (
-                            <UiButton variant="soft" size="sm" href={`/projects/${project.slug}`}>
-                              Chi tiết
-                            </UiButton>
-                          )}
+                          <p className="text-sm leading-relaxed text-[var(--ap-muted)] line-clamp-2 [overflow-wrap:anywhere]">
+                            {project.tagline}
+                          </p>
                         </div>
-                      </div>
-
-                      <p className="text-sm leading-relaxed text-[var(--ap-muted)] line-clamp-2 [overflow-wrap:anywhere]">
-                        {project.tagline}
-                      </p>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : null}
 
           {/* CUSTOMIZABLE HOMEPAGE SECTIONS: CATEGORY SHELVES + TOP DOWNLOADS + TOP RATED */}
           {showDiscoverHighlights ? (
-            <div className="mt-10 space-y-10">
-              {/* CATEGORY SHELVES (App Store / CH Play style) */}
+            <div className={showHeroBanner ? 'mt-5 sm:mt-9 space-y-10' : 'mt-2 space-y-10'}>
+              {/* CATEGORY SHELVES */}
               {categoryShelves.map(({ category: cat, apps }) => {
                 const CatIcon = getTaxonomyIcon(cat.icon);
                 return (
@@ -703,7 +819,7 @@ function PlayStoreContent({
                           const liveRel = isLiveDownloadable(app.latest_release)
                             ? app.latest_release!
                             : null;
-                          const st = projectStatusMeta(app.status);
+                          const st = projectStatusMeta(liveRel && app.status === 'plan' ? 'live' : app.status);
 
                           return (
                             <div
@@ -775,6 +891,7 @@ function PlayStoreContent({
                         const liveRel = isLiveDownloadable(app.latest_release)
                           ? app.latest_release!
                           : null;
+                        const st = projectStatusMeta(liveRel && app.status === 'plan' ? 'live' : app.status);
                         const downloads = app.total_downloads ?? 0;
 
                         return (
@@ -801,9 +918,9 @@ function PlayStoreContent({
                                   {app.tagline}
                                 </div>
                                 <div className="text-xs text-[var(--ap-muted)] mt-0.5 tabular truncate">
-                                  {downloads > 0
+                                  {liveRel
                                     ? `${downloads.toLocaleString('vi-VN')} lượt tải • ${platformLabel(app.platform, platforms)}`
-                                    : `Sắp ra mắt • ${platformLabel(app.platform, platforms)}`}
+                                    : `${st.label} • ${platformLabel(app.platform, platforms)}`}
                                 </div>
                               </div>
                             </a>
@@ -903,37 +1020,6 @@ function PlayStoreContent({
               ) : null}
             </div>
           ) : null}
-        </section>
-      ) : (
-        /* DEDICATED UPDATES / RELEASES VIEW */
-        <section key="updates-view" id="releases" className="animate-banner-swap min-w-0">
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold tight">Cập nhật mới nhất</h1>
-              <p className="text-sm text-[var(--ap-muted)] mt-0.5">
-                Bấm vào từng bản phát hành để xem ghi chú cập nhật và tải về nhanh.
-              </p>
-            </div>
-
-            <UiTabs
-              aria-label="Lọc trạng thái phiên bản"
-              size="sm"
-              value={releaseStatus}
-              onValueChange={setReleaseStatus}
-              options={RELEASE_STATUS_TABS}
-            />
-          </div>
-
-          {releaseAccordionItems.length === 0 ? (
-            <div className="border-y border-[var(--ap-border)] py-10 text-center text-sm text-[var(--ap-muted)]">
-              Chưa có phiên bản nào trong mục này.
-            </div>
-          ) : (
-            <UiAccordion
-              items={releaseAccordionItems}
-              defaultValue={filteredReleases[0] ? [String(filteredReleases[0].id)] : undefined}
-            />
-          )}
         </section>
       )}
     </StoreShell>

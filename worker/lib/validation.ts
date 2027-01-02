@@ -151,6 +151,7 @@ export const settingsSchema = z.object({
       (v) => v === '' || /^[a-z0-9.-]+$/i.test(v) || /^https?:\/\/[a-z0-9.-]+$/i.test(v),
       'Tên miền tải tệp không hợp lệ'
     ),
+  home_show_hero: z.enum(['0', '1']).optional(),
   home_show_categories: z.enum(['0', '1']).optional(),
   home_show_top_downloads: z.enum(['0', '1']).optional(),
   home_show_top_rated: z.enum(['0', '1']).optional(),

@@ -98,6 +98,12 @@ ciRoutes.post('/releases', async (c) => {
     )
     .first<ReleaseRow>();
 
+  await c.env.DB.prepare(
+    `UPDATE projects SET status = 'live', updated_at = datetime('now') WHERE id = ? AND status = 'plan'`
+  )
+    .bind(project.id)
+    .run();
+
   logInfo('ci_release_published', {
     projectSlug: project.slug,
     version,

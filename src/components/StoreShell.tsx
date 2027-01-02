@@ -1,13 +1,20 @@
-import { Compass, Github, Moon, RefreshCw, Sun } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Compass, Github, LayoutGrid, MonitorSmartphone, Moon, RefreshCw, Search, Sun } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTheme } from '@/context/ThemeContext';
 import { GoogleAuthButton } from '@/components/GoogleAuthButton';
 import { PhoLabsLogo } from '@/components/PhoLabsLogo';
 import { PwaInstallButton } from '@/components/PwaInstallButton';
+import { UiInput } from '@/components/ui/UiInput';
 import { getTaxonomyIcon } from '@/lib/taxonomyIcons';
 import type { CategoryItem, PlatformItem } from '@/lib/types';
 
 export type StoreNavKey = string;
+
+export interface StoreMobileSearchConfig {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}
 
 interface StoreShellProps {
   siteName: string;
@@ -23,6 +30,8 @@ interface StoreShellProps {
   projectCountByPlatform?: Record<string, number>;
   projectCountByCategory?: Record<string, number>;
   hideEmptyPlatforms?: boolean;
+  mobileSearch?: StoreMobileSearchConfig;
+  hasMobileSubBar?: boolean;
   topBar?: ReactNode;
   fullBleedTop?: ReactNode;
   children: ReactNode;
@@ -33,13 +42,21 @@ const FALLBACK_PLATFORMS: PlatformItem[] = [
   { id: 2, slug: 'macos', name: 'macOS', short_label: 'macOS', icon: 'laptop', sort_order: 2, is_visible: true },
   { id: 3, slug: 'windows', name: 'Windows', short_label: 'Windows', icon: 'monitor', sort_order: 3, is_visible: true },
   { id: 4, slug: 'android', name: 'Android', short_label: 'Android', icon: 'smartphone', sort_order: 4, is_visible: true },
-  { id: 5, slug: 'web', name: 'Web App', short_label: 'Web', icon: 'globe', sort_order: 5, is_visible: true },
-  { id: 6, slug: 'cli', name: 'CLI / Terminal', short_label: 'CLI', icon: 'terminal', sort_order: 6, is_visible: true },
+  { id: 5, slug: 'web', name: 'Web', short_label: 'Web', icon: 'globe', sort_order: 5, is_visible: true },
+  { id: 6, slug: 'cli', name: 'CLI', short_label: 'CLI', icon: 'terminal', sort_order: 6, is_visible: true },
 ];
 
 const SIDEBAR_MAIN: { id: StoreNavKey; label: string; icon: typeof Compass }[] = [
   { id: 'discover', label: 'Khám phá', icon: Compass },
+  { id: 'categories', label: 'Danh mục', icon: LayoutGrid },
   { id: 'updates', label: 'Cập nhật mới', icon: RefreshCw },
+];
+
+const MOBILE_BOTTOM_TABS: { id: StoreNavKey; label: string; icon: typeof Compass }[] = [
+  { id: 'discover', label: 'Khám phá', icon: Compass },
+  { id: 'devices', label: 'Thiết bị', icon: MonitorSmartphone },
+  { id: 'categories', label: 'Danh mục', icon: LayoutGrid },
+  { id: 'updates', label: 'Cập nhật', icon: RefreshCw },
 ];
 
 export function StoreShell({
@@ -49,17 +66,30 @@ export function StoreShell({
   activeNav,
   onSelectNav,
   platforms,
-  categories,
   activeCategory = 'all',
-  onSelectCategory,
   projectCountByPlatform,
-  projectCountByCategory,
   hideEmptyPlatforms = false,
+  mobileSearch,
+  hasMobileSubBar = false,
   topBar,
   fullBleedTop,
   children,
 }: StoreShellProps) {
   const { isDark, toggleTheme } = useTheme();
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const mobileSearchWrapRef = useRef<HTMLDivElement>(null);
+
+  const isMobileSearchExpanded = Boolean(
+    mobileSearch && (mobileSearchOpen || mobileSearch.value.trim().length > 0)
+  );
+
+  useEffect(() => {
+    if (!mobileSearchOpen) return;
+    const raf = requestAnimationFrame(() => {
+      mobileSearchWrapRef.current?.querySelector('input')?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [mobileSearchOpen]);
 
   const resolvedPlatforms = platforms && platforms.length > 0 ? platforms : FALLBACK_PLATFORMS;
   const visiblePlatforms = resolvedPlatforms.filter((p) => {
@@ -71,19 +101,6 @@ export function StoreShell({
     return true;
   });
 
-  const visibleCategories = (categories ?? []).filter((c) => c.is_visible);
-
-  // Build mobile bottom tabs: Discover + top 2 platforms (preferring ones with apps) + Updates
-  const mobileTopPlatforms = (() => {
-    const sorted = [...visiblePlatforms].sort((a, b) => {
-      const ca = projectCountByPlatform?.[a.slug] ?? 0;
-      const cb = projectCountByPlatform?.[b.slug] ?? 0;
-      if ((ca > 0) !== (cb > 0)) return cb > 0 ? 1 : -1;
-      return a.sort_order - b.sort_order;
-    });
-    return sorted.slice(0, 2);
-  })();
-
   const handleNavClick = (nav: StoreNavKey) => {
     if (onSelectNav) {
       onSelectNav(nav);
@@ -91,6 +108,10 @@ export function StoreShell({
     }
     if (nav === 'updates') {
       window.location.href = '/?tab=updates';
+    } else if (nav === 'categories') {
+      window.location.href = '/?tab=categories';
+    } else if (nav === 'devices') {
+      window.location.href = '/?tab=devices';
     } else if (nav === 'discover') {
       window.location.href = '/';
     } else {
@@ -98,17 +119,11 @@ export function StoreShell({
     }
   };
 
-  const handleCategoryClick = (slug: string) => {
-    if (onSelectCategory) {
-      onSelectCategory(slug);
-      return;
-    }
-    if (slug === 'all') {
-      window.location.href = '/';
-    } else {
-      window.location.href = `/?category=${encodeURIComponent(slug)}`;
-    }
-  };
+  const isPlatformNavActive =
+    activeNav !== 'discover' &&
+    activeNav !== 'categories' &&
+    activeNav !== 'updates' &&
+    activeNav !== 'devices';
 
   return (
     <div className="min-h-screen flex bg-[var(--ap-bg)] text-[var(--ap-text)]">
@@ -118,7 +133,7 @@ export function StoreShell({
         aria-label="Danh mục kho ứng dụng"
       >
         {/* Brand + Theme Toggle */}
-        <div className="flex items-center justify-between gap-2 px-1.5 pb-3.5 mb-3 border-b border-[var(--ap-border)]">
+        <div className="flex items-center justify-between gap-2 px-1.5 pb-3 mb-2">
           <a href="/" className="flex items-center gap-2.5 min-w-0 group">
             <PhoLabsLogo className="w-7 h-7 rounded-lg transition-transform duration-200 group-hover:scale-105" />
             <span className="font-display text-[16px] font-bold tight truncate">{siteName}</span>
@@ -143,7 +158,13 @@ export function StoreShell({
             </div>
             <div className="space-y-0.5">
               {SIDEBAR_MAIN.map(({ id, label, icon: Icon }) => {
-                const active = activeNav === id && (id !== 'discover' || activeCategory === 'all');
+                const active =
+                  id === 'categories'
+                    ? activeNav === 'categories' ||
+                      (activeNav === 'discover' && activeCategory !== 'all')
+                    : id === 'discover'
+                      ? activeNav === 'discover' && activeCategory === 'all'
+                      : activeNav === id;
                 return (
                   <button
                     key={id}
@@ -199,47 +220,10 @@ export function StoreShell({
               </div>
             </div>
           ) : null}
-
-          {visibleCategories.length > 0 ? (
-            <div>
-              <div className="px-2.5 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ap-muted)]">
-                Thể loại
-              </div>
-              <div className="space-y-0.5">
-                {visibleCategories.map((cat) => {
-                  const Icon = getTaxonomyIcon(cat.icon);
-                  const active = activeNav !== 'updates' && activeCategory === cat.slug;
-                  const count = projectCountByCategory?.[cat.slug];
-                  return (
-                    <button
-                      key={cat.slug}
-                      type="button"
-                      onClick={() => handleCategoryClick(active ? 'all' : cat.slug)}
-                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-150 ${
-                        active
-                          ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
-                          : 'text-[var(--ap-muted)] hover:bg-[var(--ap-card-strong)] hover:text-[var(--ap-text)]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{cat.name}</span>
-                      </span>
-                      {typeof count === 'number' && count > 0 ? (
-                        <span className="text-[11px] font-medium tabular opacity-70 shrink-0">
-                          {count}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
         </nav>
 
         {/* Bottom Utility Actions */}
-        <div className="pt-2.5 mt-3 border-t border-[var(--ap-border)] space-y-1">
+        <div className="pt-2.5 mt-3 space-y-1">
           <PwaInstallButton label="Cài ứng dụng PhoLabs" />
 
           {githubUrl ? (
@@ -261,25 +245,67 @@ export function StoreShell({
 
       {/* MAIN COLUMN */}
       <div className="flex-1 min-w-0 flex flex-col pb-20 lg:pb-0">
-        {/* MOBILE TOP BAR */}
-        <header className="lg:hidden sticky top-0 z-30 glass-bar border-b border-[var(--ap-border)] px-4 h-13 flex items-center justify-between gap-2">
-          <a href="/" className="flex items-center gap-2 min-w-0">
-            <PhoLabsLogo className="w-6.5 h-6.5 rounded-md" />
-            <span className="font-display text-[15px] font-bold tight truncate">{siteName}</span>
-          </a>
+        {/* MOBILE TOP BAR (Single row with expandable Search) */}
+        <header
+          className={`lg:hidden sticky top-0 z-30 glass-bar px-4 h-13 flex items-center justify-between gap-2 ${
+            hasMobileSubBar ? '' : 'border-b border-[var(--ap-border)]'
+          }`}
+        >
+          {isMobileSearchExpanded && mobileSearch ? (
+            <div className="animate-fade-in flex items-center gap-2 w-full min-w-0">
+              <div ref={mobileSearchWrapRef} className="flex-1 min-w-0">
+                <UiInput
+                  value={mobileSearch.value}
+                  onValueChange={mobileSearch.onChange}
+                  placeholder={mobileSearch.placeholder}
+                  aria-label="Tìm kiếm"
+                  start={<Search />}
+                  className="w-full !rounded-full"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  mobileSearch.onChange('');
+                  setMobileSearchOpen(false);
+                }}
+                className="text-sm font-semibold text-[var(--ap-blue)] px-1.5 py-1 cursor-pointer shrink-0 active:opacity-70 transition-opacity"
+              >
+                Hủy
+              </button>
+            </div>
+          ) : (
+            <>
+              <a href="/" className="flex items-center gap-2 min-w-0">
+                <PhoLabsLogo className="w-6.5 h-6.5 rounded-md" />
+                <span className="font-display text-[15px] font-bold tight truncate">{siteName}</span>
+              </a>
 
-          <div className="flex items-center gap-1.5">
-            <GoogleAuthButton compact />
+              <div className="flex items-center gap-1.5 shrink-0">
+                {mobileSearch ? (
+                  <button
+                    type="button"
+                    onClick={() => setMobileSearchOpen(true)}
+                    aria-label="Tìm kiếm ứng dụng"
+                    className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] cursor-pointer shrink-0 active:scale-95 transition-transform"
+                  >
+                    <Search className="w-4 h-4" />
+                  </button>
+                ) : null}
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-              className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] cursor-pointer shrink-0"
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-          </div>
+                <GoogleAuthButton compact />
+
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+                  className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--ap-border)] bg-[var(--ap-card)] text-[var(--ap-text)] cursor-pointer shrink-0"
+                >
+                  {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                </button>
+              </div>
+            </>
+          )}
         </header>
 
         {/* OPTIONAL STICKY STORE TOOLBAR */}
@@ -295,7 +321,7 @@ export function StoreShell({
 
         {/* CLEAN PUBLIC FOOTER */}
         <footer className="mt-auto w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-[13px] text-[var(--ap-muted)]">
-          <div className="py-6 border-t border-[var(--ap-border)] flex flex-wrap items-center justify-between gap-3">
+          <div className="py-6 flex flex-wrap items-center justify-between gap-3">
             <span className="[overflow-wrap:anywhere]">{footerText}</span>
             <div className="flex items-center gap-4">
               {githubUrl ? (
@@ -316,56 +342,37 @@ export function StoreShell({
         </footer>
       </div>
 
-      {/* MOBILE FLOATING BOTTOM TAB BAR */}
+      {/* MOBILE FLOATING BOTTOM TAB BAR (4 balanced tabs: Khám phá · Thiết bị · Danh mục · Cập nhật) */}
       <nav
         aria-label="Điều hướng nhanh"
         className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 glass-bar border border-[var(--ap-border-strong)] rounded-full px-2 py-1.5 shadow-xl flex items-center gap-1 max-w-[calc(100vw-24px)]"
       >
-        <button
-          type="button"
-          onClick={() => handleNavClick('discover')}
-          className={`flex flex-col items-center justify-center min-w-[72px] py-1.5 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-            activeNav === 'discover'
-              ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
-              : 'text-[var(--ap-muted)]'
-          }`}
-        >
-          <Compass className="w-4 h-4 mb-0.5" strokeWidth={2.1} />
-          <span>Khám phá</span>
-        </button>
-
-        {mobileTopPlatforms.map((plat) => {
-          const Icon = getTaxonomyIcon(plat.icon);
-          const active = activeNav === plat.slug;
+        {MOBILE_BOTTOM_TABS.map(({ id, label, icon: Icon }) => {
+          const active =
+            id === 'devices'
+              ? activeNav === 'devices' || isPlatformNavActive
+              : id === 'categories'
+                ? activeNav === 'categories' ||
+                  (activeNav === 'discover' && activeCategory !== 'all')
+                : id === 'discover'
+                  ? activeNav === 'discover' && activeCategory === 'all'
+                  : activeNav === id;
           return (
             <button
-              key={plat.slug}
+              key={id}
               type="button"
-              onClick={() => handleNavClick(plat.slug)}
+              onClick={() => handleNavClick(id)}
               className={`flex flex-col items-center justify-center min-w-[72px] py-1.5 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                 active
                   ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
                   : 'text-[var(--ap-muted)]'
               }`}
             >
-              <Icon className="w-4 h-4 mb-0.5" />
-              <span>{plat.short_label || plat.name}</span>
+              <Icon className="w-4 h-4 mb-0.5" strokeWidth={2.1} />
+              <span>{label}</span>
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => handleNavClick('updates')}
-          className={`flex flex-col items-center justify-center min-w-[72px] py-1.5 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-            activeNav === 'updates'
-              ? 'bg-[var(--ap-blue-soft)] text-[var(--ap-blue)]'
-              : 'text-[var(--ap-muted)]'
-          }`}
-        >
-          <RefreshCw className="w-4 h-4 mb-0.5" strokeWidth={2.1} />
-          <span>Cập nhật</span>
-        </button>
       </nav>
     </div>
   );

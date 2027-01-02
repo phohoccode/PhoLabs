@@ -167,7 +167,7 @@ export function AppReviewsSection({
   );
 
   return (
-    <section id="reviews" className="pt-7 border-t border-[var(--ap-border)] scroll-mt-24">
+    <section id="reviews" className="scroll-mt-24">
       {/* Header matching Play Store Image 6 */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="inline-flex items-center gap-2">
@@ -376,11 +376,11 @@ export function AppReviewsSection({
       {loading ? (
         <div className="py-8 text-center text-sm text-[var(--ap-muted)]">Đang tải đánh giá…</div>
       ) : reviews.length === 0 ? (
-        <div className="py-8 text-center text-sm text-[var(--ap-muted)] border-t border-[var(--ap-border)]">
+        <div className="py-8 text-center text-sm text-[var(--ap-muted)]">
           Chưa có bài đánh giá nào cho bộ lọc này. Hãy là người đầu tiên chia sẻ trải nghiệm!
         </div>
       ) : (
-        <div className="divide-y divide-[var(--ap-border)]">
+        <div className="space-y-4">
           {reviews.map((rev) => {
             const initials = rev.user_name
               .split(/\s+/)
@@ -389,7 +389,10 @@ export function AppReviewsSection({
               .join('')
               .toUpperCase() || 'U';
             return (
-              <article key={rev.id} className="py-5 first:pt-2 space-y-2.5 animate-fade-in">
+              <article
+                key={rev.id}
+                className="rounded-2xl bg-[var(--ap-bg-alt)]/65 p-4 space-y-2.5 animate-fade-in min-w-0"
+              >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {rev.user_avatar ? (
